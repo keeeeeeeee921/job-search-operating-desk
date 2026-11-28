@@ -2,8 +2,15 @@
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import type { DuplicateCandidate } from "@/lib/types";
+import { jobStageLabels } from "@/lib/job-stage";
+import type { DuplicateCandidate, JobRecord } from "@/lib/types";
 import { formatDate, truncate } from "@/lib/utils";
+
+function describeExistingRecord(record: JobRecord) {
+  const where = record.pool === "rejected" ? "Rejected" : "Active";
+  const stage = jobStageLabels[record.stage];
+  return stage && stage !== where ? `${where} · ${stage}` : where;
+}
 
 interface DuplicateModalProps {
   open: boolean;
@@ -23,7 +30,7 @@ export function DuplicateModal({
   return (
     <Dialog
       className="overflow-hidden"
-      description="This looks similar to an existing Active record. Take a quick look before saving another one."
+      description="This looks similar to a record you already saved, in Active or Rejected. Take a quick look before saving another one."
       onOpenChange={onOpenChange}
       open={open}
       title="Possible duplicate"
@@ -43,9 +50,20 @@ export function DuplicateModal({
                   {candidate.record.company} · {candidate.record.location}
                 </p>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Saved {formatDate(candidate.record.timestamp)}
-              </p>
+              <div className="shrink-0 text-right">
+                <span
+                  className={
+                    candidate.record.pool === "rejected"
+                      ? "inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700"
+                      : "inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
+                  }
+                >
+                  {describeExistingRecord(candidate.record)}
+                </span>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Saved {formatDate(candidate.record.timestamp)}
+                </p>
+              </div>
             </div>
             {candidate.record.link ? (
               <a

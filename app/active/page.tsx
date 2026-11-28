@@ -2,13 +2,16 @@ import {
   getActiveJobCount,
   getJobsPage,
   getSearchCycles,
-  searchActiveJobsPage
+  searchActiveJobsPage,
+  searchAllRecords
 } from "@/lib/db/repository";
 import { AppShell } from "@/components/app-shell";
 import {
   ListPageView,
   OLDER_CYCLES_PARAM,
   OLDER_CYCLES_VALUE,
+  buildListHref,
+  type OtherMatchLink,
   type SearchCycleView
 } from "@/components/list-page-view";
 import { normalizePageNumber } from "@/lib/job-list";
@@ -34,18 +37,41 @@ export default async function ActivePage({
 
   await runStaleArchiveSweepIfDue();
 
-  const [activeJobs, currentCount, olderCount, cycles] = await Promise.all([
+  const [activeJobs, currentCount, olderCount, cycles, allMatches] = await Promise.all([
     query
       ? searchActiveJobsPage({ query, page, searchCycle })
       : getJobsPage({ pool: "active", page, searchCycle }),
     getActiveJobCount("current"),
     getActiveJobCount("older"),
-    getSearchCycles()
+    getSearchCycles(),
+    query ? searchAllRecords({ query, limit: 1 }) : Promise.resolve(null)
   ]);
+
+  const currentLabel = getCurrentSearchCycleLabel(cycles);
+  const otherMatches: OtherMatchLink[] = allMatches
+    ? [
+        searchCycle === "older"
+          ? {
+              label: currentLabel,
+              count: allMatches.counts.active_current,
+              href: buildListHref("/active", { query })
+            }
+          : {
+              label: "Older cycles",
+              count: allMatches.counts.active_older,
+              href: buildListHref("/active", { query, olderCycles: true })
+            },
+        {
+          label: "Rejected",
+          count: allMatches.counts.rejected,
+          href: buildListHref("/rejected", { query })
+        }
+      ]
+    : [];
 
   const cycleView: SearchCycleView = {
     mode: searchCycle,
-    currentLabel: getCurrentSearchCycleLabel(cycles),
+    currentLabel,
     currentCount,
     olderCount
   };
@@ -56,6 +82,7 @@ export default async function ActivePage({
         basePath="/active"
         cycleView={cycleView}
         detailBasePath="/active"
+        otherMatches={otherMatches}
         pageData={activeJobs}
         query={query}
         searchable

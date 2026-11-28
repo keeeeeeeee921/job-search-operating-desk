@@ -9,6 +9,7 @@ import {
   isNull,
   lt,
   ne,
+  notInArray,
   or,
   sql
 } from "drizzle-orm";
@@ -1125,6 +1126,75 @@ export async function searchJobsPage(input: {
   return pageResult;
 }
 
+export type RecordSearchScope = "active_current" | "active_older" | "rejected";
+
+export interface RecordSearchHit extends JobListItem {
+  pool: JobPool;
+  scope: RecordSearchScope;
+}
+
+export interface RecordSearchResult {
+  query: string;
+  counts: Record<RecordSearchScope, number>;
+  /** Newest first, at most `limit` per scope. */
+  records: RecordSearchHit[];
+}
+
+/**
+ * One query against every record: Active in the current cycle, Active in
+ * older cycles, and Rejected. Used by the cross-page hint on the list pages
+ * and by GET /api/records/search.
+ */
+export async function searchAllRecords(input: {
+  query: string;
+  limit?: number;
+}): Promise<RecordSearchResult> {
+  const query = input.query.trim();
+  const limit = Math.max(1, Math.min(input.limit ?? 20, 50));
+  const scopes: Array<{ scope: RecordSearchScope; pool: JobPool; cycle: SearchCycleScope }> = [
+    { scope: "active_current", pool: "active", cycle: "current" },
+    { scope: "active_older", pool: "active", cycle: "older" },
+    { scope: "rejected", pool: "rejected", cycle: "all" }
+  ];
+
+  if (!normalizeText(query)) {
+    return {
+      query,
+      counts: { active_current: 0, active_older: 0, rejected: 0 },
+      records: []
+    };
+  }
+
+  const pages = await Promise.all(
+    scopes.map((entry) =>
+      searchJobsPage({
+        pool: entry.pool,
+        query,
+        page: 1,
+        pageSize: limit,
+        searchCycle: entry.cycle
+      })
+    )
+  );
+
+  const counts = { active_current: 0, active_older: 0, rejected: 0 };
+  const records: RecordSearchHit[] = [];
+  pages.forEach((page, index) => {
+    const entry = scopes[index]!;
+    counts[entry.scope] = page.totalCount;
+    records.push(
+      ...page.records.map((record) => ({
+        ...record,
+        pool: entry.pool,
+        scope: entry.scope
+      }))
+    );
+  });
+  records.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+
+  return { query, counts, records };
+}
+
 export async function getActiveJobCount(searchCycle: SearchCycleScope = "all") {
   await ensureDatabaseReady();
 
@@ -1152,74 +1222,115 @@ export async function hasActiveJobs() {
   return (await getActiveJobCount()) > 0;
 }
 
+/**
+ * Pools the duplicate check compares a new posting against. Rejected counts
+ * too: re-applying to a role that already turned you down is worth a look
+ * before it is saved again.
+ */
+export const DUPLICATE_CHECK_POOLS: readonly JobPool[] = ["active", "rejected"];
+
 export async function getPotentialDuplicateCandidates(input: {
   company: string;
   roleTitle: string;
   link?: string;
   limit?: number;
   sinceDays?: number;
+  pools?: readonly JobPool[];
 }) {
   await ensureDatabaseReady();
 
   const limit = input.limit ?? 120;
   const sinceDays = input.sinceDays ?? 365;
+  const pools = input.pools?.length ? input.pools : DUPLICATE_CHECK_POOLS;
   const normalizedCompany = normalizeText(input.company);
   const link = input.link?.trim() ?? "";
   const roleTokenConditions = buildTokenSearchConditions(tokenize(input.roleTitle));
   const thresholdDate = getDateThreshold(sinceDays);
 
   if (shouldUseLocalFallback()) {
-    const active = await getLocalJobsByPool("active");
+    const records = (
+      await Promise.all(pools.map((pool) => getLocalJobsByPool(pool)))
+    )
+      .flat()
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
     const roleTokens = tokenize(input.roleTitle).filter(
       (token) => token.length >= 3 && !tokenStopwords.has(token)
     );
 
-    return active
-      .filter((record) => new Date(record.timestamp).getTime() >= thresholdDate.getTime())
-      .filter((record) => {
-        const byCompany =
-          normalizedCompany && normalizeText(record.company) === normalizedCompany;
-        const byLink = Boolean(link && normalizeText(record.link) === normalizeText(link));
-        const byRoleTokens =
-          roleTokens.length > 0 &&
-          roleTokens.some((token) =>
-            normalizeText(
-              `${record.roleTitle} ${record.company} ${record.location}`
-            ).includes(token)
-          );
+    const recent = records.filter(
+      (record) => new Date(record.timestamp).getTime() >= thresholdDate.getTime()
+    );
+    const isStrongMatch = (record: JobRecord) =>
+      Boolean(
+        (normalizedCompany && normalizeText(record.company) === normalizedCompany) ||
+          (link && normalizeText(record.link) === normalizeText(link))
+      );
+    const isTokenMatch = (record: JobRecord) =>
+      roleTokens.length > 0 &&
+      roleTokens.some((token) =>
+        normalizeText(`${record.roleTitle} ${record.company} ${record.location}`).includes(
+          token
+        )
+      );
 
-        return byCompany || byLink || byRoleTokens;
-      })
-      .slice(0, limit);
+    const strong = recent.filter(isStrongMatch);
+    const weak = recent.filter((record) => !isStrongMatch(record) && isTokenMatch(record));
+    return [...strong, ...weak].slice(0, limit);
   }
 
-  const matchConditions = [
+  const strongConditions = [
     normalizedCompany
       ? sql<boolean>`lower(${jobsTable.company}) = ${normalizedCompany}`
       : undefined,
-    link ? eq(jobsTable.link, link) : undefined,
-    ...roleTokenConditions
+    link ? eq(jobsTable.link, link) : undefined
   ].filter((condition): condition is Exclude<typeof condition, undefined> =>
     Boolean(condition)
   );
 
-  const whereClause = and(
-    eq(jobsTable.pool, "active"),
-    gte(jobsTable.timestamp, thresholdDate),
-    ...(matchConditions.length > 0 ? [or(...matchConditions)] : [])
+  const baseConditions = [
+    inArray(jobsTable.pool, [...pools]),
+    gte(jobsTable.timestamp, thresholdDate)
+  ];
+
+  const selectIds = async (
+    condition: ReturnType<typeof or> | undefined,
+    rowLimit: number,
+    excludeIds: string[] = []
+  ) => {
+    if (!condition || rowLimit <= 0) {
+      return [] as string[];
+    }
+
+    const rows = await getDb()
+      .select({ id: jobsTable.id })
+      .from(jobsTable)
+      .where(
+        and(
+          ...baseConditions,
+          condition,
+          ...(excludeIds.length > 0 ? [notInArray(jobsTable.id, excludeIds)] : [])
+        )
+      )
+      .orderBy(desc(jobsTable.timestamp))
+      .limit(rowLimit);
+
+    return rows.map((row) => row.id);
+  };
+
+  // Same company or same link first, so a run of loosely related titles (a
+  // role token like "analyst" matches thousands of rows) cannot push the
+  // records that matter out of the limit. Role-token matches fill the rest.
+  const strongIds = await selectIds(
+    strongConditions.length > 0 ? or(...strongConditions) : undefined,
+    limit
+  );
+  const weakIds = await selectIds(
+    roleTokenConditions.length > 0 ? or(...roleTokenConditions) : undefined,
+    limit - strongIds.length,
+    strongIds
   );
 
-  const seedRows = await getDb()
-    .select({
-      id: jobsTable.id
-    })
-    .from(jobsTable)
-    .where(whereClause)
-    .orderBy(desc(jobsTable.timestamp))
-    .limit(limit);
-
-  const ids = seedRows.map((row) => row.id);
-  const rows = await getRowsByIdsInOrder(ids);
+  const rows = await getRowsByIdsInOrder([...strongIds, ...weakIds]);
   return rows.map(mapJobRow);
 }
 

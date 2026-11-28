@@ -107,6 +107,13 @@ test("Active shows the current cycle by default and keeps older cycles one click
   await page.getByRole("link", { name: /^Search 02 \(\d+\)$/ }).click();
   await expect(page).toHaveURL(/\/active\?q=IBM$/);
   await expect(page.getByText("No matches in Active")).toBeVisible();
+
+  // The same search points to the other lists that do have IBM records.
+  const otherMatches = page.getByTestId("other-matches");
+  await expect(otherMatches.getByRole("link", { name: /^Older cycles \(\d+\)$/ })).toBeVisible();
+  await otherMatches.getByRole("link", { name: /^Rejected \(\d+\)$/ }).click();
+  await expect(page).toHaveURL(/\/rejected\?q=IBM$/);
+  await expect(page.getByText("IBM Canada").first()).toBeVisible();
 });
 
 test("search scans only active records", async ({ page }) => {
