@@ -39,6 +39,7 @@ describe.skipIf(!postgresEnabled)("postgres smoke", () => {
 
     await getDb().delete(jobsTable).where(eq(jobsTable.id, smokeId));
     await getDb().delete(jobsTable).where(eq(jobsTable.id, triggerSmokeId));
+    await getDb().delete(jobsTable).where(eq(jobsTable.id, detailsSmokeId));
     for (const id of duplicateSmokeIds) {
       await getDb().delete(jobsTable).where(eq(jobsTable.id, id));
     }
