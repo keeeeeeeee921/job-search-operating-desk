@@ -24,11 +24,28 @@ describe("Workday header noise in locations", () => {
       "Atlanta, GA · San Jose, CA"
     ],
     ["undefined:Irving, Texas, 75063-6023", "Irving, Texas, 75063-6023"],
+    [
+      "locations locations Plano, TX Wilmington, DE St Cloud, MN",
+      "Plano, TX · Wilmington, DE · St Cloud, MN"
+    ],
+    [
+      "locations Plano, TX · Wilmington, DE · St Cloud, MN",
+      "Plano, TX · Wilmington, DE · St Cloud, MN"
+    ],
+    [
+      "Mount Laurel, New Jersey Greenville, South Carolina Wilmington, Delaware Fort Lauderdale, Florida Jacksonville, Florida View Fewer Locations locations New York, New York Charlotte, North Carolina Lewiston, Maine Boston, Massachusetts Vienna, Virginia Portland, Maine",
+      "Mount Laurel, New Jersey Greenville, South Carolina Wilmington, Delaware Fort Lauderdale, Florida Jacksonville, Florida · New York, New York Charlotte, North Carolina Lewiston, Maine Boston, Massachusetts Vienna, Virginia Portland, Maine"
+    ],
     ["LocationN56 W17000 Ridgewood Dr, Menomonee Falls, WI 53051", "N56 W17000 Ridgewood Dr, Menomonee Falls, WI 53051"]
   ];
 
   it.each(cases)("cleans %s", (input, expected) => {
     expect(cleanLocationNoise(input)).toBe(expected);
+  });
+
+  it.each(cases)("one pass is enough for %s", (input) => {
+    const once = cleanLocationNoise(input);
+    expect(cleanLocationNoise(once)).toBe(once);
   });
 
   it("leaves ordinary locations alone", () => {
