@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { updateActiveJobStage } from "@/app/actions";
+import { archiveJobToRejected, updateActiveJobStage } from "@/app/actions";
 import { AppShell } from "@/components/app-shell";
 import { JobDetailPanel } from "@/components/job-detail-panel";
 import { Surface } from "@/components/ui/surface";
@@ -37,6 +37,23 @@ export function ActiveDetailPageClient({
             }
 
             pushToast("Record deleted", "success");
+            setCurrentRecord(null);
+            router.push(backHref);
+            router.refresh();
+          }}
+          onMarkRejected={async () => {
+            try {
+              const result = await archiveJobToRejected(currentRecord.id);
+              if (!result.ok) {
+                pushToast(result.error, "error");
+                return;
+              }
+            } catch {
+              pushToast("Couldn't move record to Rejected", "error");
+              return;
+            }
+
+            pushToast("Moved to Rejected", "success");
             setCurrentRecord(null);
             router.push(backHref);
             router.refresh();

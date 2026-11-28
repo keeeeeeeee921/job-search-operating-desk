@@ -3,6 +3,7 @@ import {
   emailPreview,
   MAX_BATCH_EMAILS,
   splitJobLinks,
+  splitMatchInputs,
   splitRejectionEmails
 } from "@/lib/batch-input";
 
@@ -59,5 +60,26 @@ describe("emailPreview", () => {
       "Subject: Your application"
     );
     expect(emailPreview("x".repeat(200), 10)).toBe(`${"x".repeat(9)}…`);
+  });
+});
+
+describe("splitMatchInputs", () => {
+  it("splits short role + company lines into one search each", () => {
+    expect(
+      splitMatchInputs("Data Analyst II Walmart\n\nBusiness Analyst Amazon\nAnalyst Petco")
+    ).toEqual(["Data Analyst II Walmart", "Business Analyst Amazon", "Analyst Petco"]);
+  });
+
+  it("keeps a role and a one-word company on two lines as one search", () => {
+    expect(splitMatchInputs("Data Analyst\nAmazon")).toEqual(["Data Analyst\nAmazon"]);
+  });
+
+  it("keeps a pasted email whole", () => {
+    const email = "Hi Ke,\nThank you for applying to Data Analyst.\nBest,\nAcme Recruiting";
+    expect(splitMatchInputs(email)).toEqual([email]);
+  });
+
+  it("still splits emails on --- lines", () => {
+    expect(splitMatchInputs("Email one\n---\nEmail two")).toEqual(["Email one", "Email two"]);
   });
 });

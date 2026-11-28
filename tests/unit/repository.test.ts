@@ -336,9 +336,8 @@ describe("repository", () => {
     expect(matches.length).toBeLessThanOrEqual(10);
     expect(matches.some((item) => item.record.id === target.id)).toBe(true);
     const targetMatch = matches.find((item) => item.record.id === target.id);
-    expect(targetMatch?.reasons.some((reason) => reason.includes("Matched"))).toBe(
-      true
-    );
+    expect(matches[0]?.record.id).toBe(target.id);
+    expect(targetMatch?.reasons).toContain("Company matches");
   });
 
   it("returns hybrid Update by Email matches ordered by newest timestamp", async () => {
