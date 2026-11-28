@@ -8,7 +8,10 @@ import {
   getPotentialDuplicateCandidates,
   insertJob,
   insertJobsWithoutGoalEffects,
+  getIdentityRecords,
   searchAllRecords,
+  searchJobsPage,
+  updateJobIdentityFields,
   updateComments,
   updateDailyGoalState
 } from "@/lib/db/repository";
@@ -21,7 +24,8 @@ const triggerSmokeId = "postgres-smoke-trigger-job";
 const duplicateSmokeIds = [
   "postgres-smoke-dup-rejected",
   "postgres-smoke-dup-noise-1",
-  "postgres-smoke-dup-noise-2"
+  "postgres-smoke-dup-noise-2",
+  "postgres-smoke-walmart-alias"
 ];
 
 describe.skipIf(!postgresEnabled)("postgres smoke", () => {
@@ -184,7 +188,7 @@ describe.skipIf(!postgresEnabled)("postgres smoke", () => {
       pool: "rejected",
       stage: "rejected"
     };
-    const noise: JobRecord[] = duplicateSmokeIds.slice(1).map((id, index) => ({
+    const noise: JobRecord[] = duplicateSmokeIds.slice(1, 3).map((id, index) => ({
       ...base,
       id,
       roleTitle: "Smoke Pricing Analyst",
@@ -213,5 +217,46 @@ describe.skipIf(!postgresEnabled)("postgres smoke", () => {
     const result = await searchAllRecords({ query: "Smoke Duplicate Foods" });
     expect(result.counts.rejected).toBe(1);
     expect(result.records[0]).toMatchObject({ id: rejected.id, pool: "rejected" });
+  });
+  it("matches company aliases and writes identity fixes on real Postgres", async () => {
+    const record: JobRecord = {
+      id: duplicateSmokeIds[3]!,
+      roleTitle: "Smoke Alias Analyst",
+      company: "Wal-Mart Transportation",
+      location: "remote type Hybrid locations Bentonville, AR time type Full time",
+      link: "",
+      jobDescription: "Alias smoke.",
+      timestamp: new Date().toISOString(),
+      pool: "rejected",
+      stage: "rejected",
+      searchCycleLabel: null,
+      comments: "",
+      applyCountedDateKey: null,
+      sourceType: "company",
+      sourceConfidence: "high",
+      extractionStatus: "confirmed"
+    };
+    await insertJobsWithoutGoalEffects([record]);
+
+    const found = await searchJobsPage({ pool: "rejected", query: "walmart smoke alias" });
+    expect(found.totalCount).toBe(0);
+    const byCompany = await searchJobsPage({ pool: "rejected", query: "Walmart" });
+    expect(byCompany.records.some((item) => item.id === record.id)).toBe(true);
+
+    const duplicates = await getPotentialDuplicateCandidates({
+      company: "Walmart Inc.",
+      roleTitle: "Smoke Alias Analyst"
+    });
+    expect(duplicates[0]?.id).toBe(record.id);
+
+    await updateJobIdentityFields(record.id, {
+      company: record.company,
+      roleTitle: record.roleTitle,
+      location: "Bentonville, AR"
+    });
+    const stored = (await getIdentityRecords()).find((item) => item.id === record.id);
+    expect(stored?.location).toBe("Bentonville, AR");
+    const bySearch = await searchJobsPage({ pool: "rejected", query: "bentonville, ar" });
+    expect(bySearch.records.some((item) => item.id === record.id)).toBe(true);
   });
 });

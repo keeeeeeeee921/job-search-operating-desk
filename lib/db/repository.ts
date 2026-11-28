@@ -45,6 +45,12 @@ import {
   updateLocalSearchCycle
 } from "@/lib/db/local-store";
 import { DAILY_GOALS_DEFAULTS } from "@/lib/daily-goals-defaults";
+import type { IdentityRecord } from "@/lib/data-fixes";
+import {
+  companySearchVariants,
+  hasCompanyAliases,
+  isSameCompany
+} from "@/lib/company-identity";
 import { DEMO_READ_ONLY_MESSAGE, isPublicDemoMode } from "@/lib/demo-mode";
 import { normalizeJobStage } from "@/lib/job-stage";
 import {
@@ -345,8 +351,14 @@ function buildSearchCondition(query: string) {
     return undefined;
   }
 
-  const escaped = normalizedQuery.replace(/[\\%_]/g, "\\$&");
-  return sql<boolean>`${jobsTable.searchText} like ${`%${escaped}%`} escape '\\'`;
+  const terms = hasCompanyAliases(normalizedQuery)
+    ? companySearchVariants(normalizedQuery)
+    : [normalizedQuery];
+  const conditions = terms.map((term) => {
+    const escaped = term.replace(/[\\%_]/g, "\\$&");
+    return sql<boolean>`${jobsTable.searchText} like ${`%${escaped}%`} escape '\\'`;
+  });
+  return conditions.length === 1 ? conditions[0] : or(...conditions);
 }
 
 /**
@@ -1262,7 +1274,7 @@ export async function getPotentialDuplicateCandidates(input: {
     );
     const isStrongMatch = (record: JobRecord) =>
       Boolean(
-        (normalizedCompany && normalizeText(record.company) === normalizedCompany) ||
+        (normalizedCompany && isSameCompany(record.company, input.company)) ||
           (link && normalizeText(record.link) === normalizeText(link))
       );
     const isTokenMatch = (record: JobRecord) =>
@@ -1278,10 +1290,16 @@ export async function getPotentialDuplicateCandidates(input: {
     return [...strong, ...weak].slice(0, limit);
   }
 
+  // Every spelling of the company ("Walmart Inc.", "Wal-Mart Transportation")
+  // is fetched here; the similarity score then decides what is a duplicate.
+  const companyConditions = normalizedCompany
+    ? companySearchVariants(input.company).map(
+        (variant) =>
+          sql<boolean>`lower(${jobsTable.company}) like ${`%${escapeSqlLikeToken(variant)}%`} escape '\\'`
+      )
+    : [];
   const strongConditions = [
-    normalizedCompany
-      ? sql<boolean>`lower(${jobsTable.company}) = ${normalizedCompany}`
-      : undefined,
+    ...companyConditions,
     link ? eq(jobsTable.link, link) : undefined
   ].filter((condition): condition is Exclude<typeof condition, undefined> =>
     Boolean(condition)
@@ -2016,6 +2034,69 @@ export async function resetDatabaseForTests() {
   await db.execute(sql`drop table if exists daily_goals`);
   await db.execute(sql`drop table if exists jobs`);
   await db.execute(sql`drop table if exists search_cycles`);
+}
+
+/** Identity fields of every record, for planning data fixes. */
+export async function getIdentityRecords(): Promise<IdentityRecord[]> {
+  await ensureDatabaseReady();
+
+  if (shouldUseLocalFallback()) {
+    return (await getAllLocalRecords()).map((record) => ({
+      id: record.id,
+      pool: record.pool,
+      company: record.company,
+      roleTitle: record.roleTitle,
+      location: record.location,
+      timestamp: record.timestamp
+    }));
+  }
+
+  const rows = await getDb()
+    .select({
+      id: jobsTable.id,
+      pool: jobsTable.pool,
+      company: jobsTable.company,
+      roleTitle: jobsTable.roleTitle,
+      location: jobsTable.location,
+      timestamp: jobsTable.timestamp
+    })
+    .from(jobsTable)
+    .orderBy(desc(jobsTable.timestamp));
+
+  return rows.map((row) => ({
+    ...row,
+    pool: row.pool === "rejected" ? "rejected" : "active",
+    timestamp: row.timestamp.toISOString()
+  }));
+}
+
+/** Writes only company, role title and location (and the search text). */
+export async function updateJobIdentityFields(
+  id: string,
+  fields: { company: string; roleTitle: string; location: string }
+) {
+  assertWritable();
+  await ensureDatabaseReady();
+
+  if (shouldUseLocalFallback()) {
+    const record = (await getAllLocalRecords()).find((job) => job.id === id);
+    if (record) {
+      await updateLocalJobRecord({ ...record, ...fields });
+    }
+    clearQueryCaches();
+    return;
+  }
+
+  await getDb()
+    .update(jobsTable)
+    .set({
+      company: fields.company,
+      roleTitle: fields.roleTitle,
+      location: fields.location,
+      searchText: buildSearchText(fields)
+    })
+    .where(eq(jobsTable.id, id));
+  clearQueryCaches();
 }
 
 export async function getAllRecords() {

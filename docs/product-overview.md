@@ -40,6 +40,14 @@ If required fields are missing or extraction confidence is low, the app pauses f
 
 Active records are searchable by company or role. Each record keeps its source, search cycle, stage, job description, and follow-up notes together. Rejected applications live in a separate archive. A search on Active or Rejected also says how many matches the other lists hold (older cycles, Rejected or Active) and links to them.
 
+### Fix scraping noise in saved records
+
+`Data Fixes` scans every record for noise the extractors now remove on the way in: Workday header text in the location ("remote type Hybrid locations … time type Full time"), LinkedIn chrome in the company ("Share Show more options", "Company logo for, …"), a careers-page title read as the company ("Data Analyst in … | FedEx Careers"). Each suggested fix shows the old and new value; nothing is written until the ticked rows are applied, and the new value is planned again on the server from what is stored. Values that look wrong but cannot be fixed by rule (a company that reads like a job title, a one-word role) are listed for a manual look.
+
+### One company, several spellings
+
+The duplicate check, search and Email Match treat spellings of the same employer as one company: legal suffixes and punctuation are ignored ("Ross Stores, Inc." = "Ross Stores"), and a short alias list in `lib/company-identity.ts` joins the rest ("Walmart" = "Wal-Mart Transportation", "JPMorganChase" = "JPMorgan Chase"). A search for exactly a company name with aliases ("walmart") finds every spelling; stored values are not rewritten.
+
 ### Check a company before applying
 
 `GET /api/records/search?q=<company or role>` answers with every matching record across Active (all cycles) and Rejected, plus a count per list. Repeat `q` to check up to 60 companies in one request; `limit` caps the records per list (default 10, at most 50). It is read-only and sits behind the same access-token cookie as the pages, so call it from a signed-in tab, for example `await fetch("/api/records/search?q=Amazon&q=Target").then((r) => r.json())`.

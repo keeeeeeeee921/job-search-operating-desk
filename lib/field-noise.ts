@@ -135,9 +135,50 @@ const LOCATION_AGGREGATOR_PREFIX = /^(?:amazon\.jobs|linkedin|indeed|glassdoor)\
  * chrome. Returns "" when nothing location-like is left (the caller decides
  * whether an empty location is acceptable).
  */
+/**
+ * Workday's job header, flattened into one line when a posting is scraped:
+ * "remote type Hybrid locations STORE SUPPORT CENTER, ATLANTA - 9090 time type
+ * Full time posted on Posted Today job requisition id R233484". Only the text
+ * after the last "locations" label is a place; the rest is header chrome.
+ */
+const WORKDAY_HEADER_TAIL =
+  /\s*\b(?:time\s+type|posted\s+on|job\s+requisition\s+id|time\s+left\s+to\s+apply|end\s+date)\b.*$/i;
+const WORKDAY_LOCATIONS_LABEL = /^(?:.*?\b)?(?:remote\s+type\s+\S+(?:\s*-\s*\S+)?\s+)?locations?\s+(?=\S)/i;
+const WORKDAY_REMOTE_TYPE_ONLY = /^remote\s+type\s+\S+(?:\s*-\s*\S+)?\s+/i;
+
+/** True when a location still carries Workday header labels. */
+export function hasWorkdayHeaderNoise(value: string) {
+  return /\b(?:remote\s+type|time\s+type|posted\s+on|job\s+requisition\s+id)\b/i.test(value) ||
+    /(?:^|\s)locations\s+[A-Z][\w .'-]*,\s*[A-Z]/.test(value);
+}
+
+function stripWorkdayHeader(value: string) {
+  if (!hasWorkdayHeaderNoise(value)) {
+    return value;
+  }
+
+  let cleaned = value.replace(WORKDAY_HEADER_TAIL, "");
+  if (WORKDAY_LOCATIONS_LABEL.test(cleaned)) {
+    cleaned = cleaned.replace(WORKDAY_LOCATIONS_LABEL, "");
+  } else {
+    cleaned = cleaned.replace(WORKDAY_REMOTE_TYPE_ONLY, "");
+  }
+
+  // Store and campus codes ("STORE SUPPORT CENTER, ATLANTA - 9090").
+  cleaned = cleaned.replace(/\s+-\s+\d{3,6}\b/g, "");
+  // Several "City, ST" pairs run together: "McLean, VA Richmond, VA".
+  cleaned = cleaned.replace(/(,\s*[A-Z]{2})\s+(?=[A-Z][a-z])/g, "$1 · ");
+  return cleaned;
+}
+
+/** Placeholder prefixes from templated careers sites ("undefined:Irving"). */
+const LOCATION_PLACEHOLDER_PREFIX = /^(?:undefined|null)\s*:\s*|^Location(?=[A-Z0-9])/;
+
 export function stripLocationNoise(value: string) {
   let cleaned = collapseWhitespace(decodeHtmlEntities(value));
 
+  cleaned = stripWorkdayHeader(cleaned);
+  cleaned = cleaned.replace(LOCATION_PLACEHOLDER_PREFIX, "");
   cleaned = cleaned.replace(LOCATION_SUFFIX_NOISE, "");
   cleaned = cleaned.replace(LOCATION_AGGREGATOR_PREFIX, "");
   cleaned = cleaned.replace(/[\s,·•|-]+$/g, "").replace(/^[\s,·•|-]+/g, "");
@@ -202,9 +243,30 @@ export function cleanRoleTitleNoise(value: string) {
   );
 }
 
+/**
+ * LinkedIn and careers-page chrome that gets read as the company name:
+ * "CVS Health Share Show more options", "Company logo for, CGI. CGI",
+ * "Data Analyst in Collierville, Tennessee | FedEx Careers".
+ */
+function stripCompanyChrome(value: string) {
+  let cleaned = value.replace(/\s+share\s+show\s+more\s+options\s*$/i, "");
+
+  const logo = cleaned.match(/^company logo for,\s*(.+?)\.\s+(.+)$/i);
+  if (logo) {
+    cleaned = logo[2] ?? cleaned;
+  }
+
+  const careersTitle = cleaned.match(/\|\s*([^|]+?)\s+careers\s*$/i);
+  if (careersTitle) {
+    cleaned = careersTitle[1] ?? cleaned;
+  }
+
+  return cleaned.replace(/[,\s]+$/, "");
+}
+
 export function cleanCompanyNoise(value: string) {
   return restoreAcronymCasing(
-    trimSeparators(collapseWhitespace(decodeHtmlEntities(value)))
+    trimSeparators(stripCompanyChrome(collapseWhitespace(decodeHtmlEntities(value))))
   );
 }
 

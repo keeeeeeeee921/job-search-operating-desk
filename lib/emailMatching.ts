@@ -1,4 +1,5 @@
 import type { EmailMatch, JobRecord } from "@/lib/types";
+import { companySearchVariants } from "@/lib/company-identity";
 import { normalizeText, tokenOverlapScore } from "@/lib/utils";
 
 export function findEmailMatches(
@@ -14,8 +15,10 @@ export function findEmailMatches(
       const reasons: string[] = [];
 
       if (
-        normalizedEmail.includes(normalizeText(record.company)) &&
-        record.company.trim()
+        record.company.trim() &&
+        companySearchVariants(record.company).some((variant) =>
+          normalizedEmail.includes(variant)
+        )
       ) {
         score += 0.45;
         reasons.push("Company appears in the email");

@@ -7,7 +7,8 @@ const navigation = [
   { href: "/active", label: "Active" },
   { href: "/rejected", label: "Rejected" },
   { href: "/search-log", label: "Search Log" },
-  { href: "/update-by-email", label: "Email Match" }
+  { href: "/update-by-email", label: "Email Match" },
+  { href: "/data-fixes", label: "Data Fixes" }
 ];
 
 export function AppShell({

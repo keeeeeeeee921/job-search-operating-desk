@@ -1,4 +1,5 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { companySearchVariants, hasCompanyAliases } from "@/lib/company-identity";
 import path from "node:path";
 import {
   buildPaginatedJobListResult,
@@ -397,12 +398,16 @@ export async function searchLocalJobsPage(input: {
 }): Promise<PaginatedJobListResult> {
   const records = await getLocalJobsByPool(input.pool, input.searchCycle ?? "all");
   const normalizedQuery = normalizeText(input.query);
+  const terms = hasCompanyAliases(normalizedQuery)
+    ? companySearchVariants(normalizedQuery)
+    : [normalizedQuery];
   const filtered = normalizedQuery
-    ? records.filter((record) =>
-        normalizeText(
+    ? records.filter((record) => {
+        const haystack = normalizeText(
           `${record.company} ${record.roleTitle} ${record.location}`
-        ).includes(normalizedQuery)
-      )
+        );
+        return terms.some((term) => haystack.includes(term));
+      })
     : records;
   const totalCount = filtered.length;
   const page = normalizePageNumber(input.page);
