@@ -44,7 +44,7 @@ Active records are searchable by company or role. Each record keeps its source, 
 
 ### Fix scraping noise in saved records
 
-`Data Fixes` scans every record for noise the extractors now remove on the way in: Workday header text in the location ("remote type Hybrid locations … time type Full time"), LinkedIn chrome in the company ("Share Show more options", "Company logo for, …"), a careers-page title read as the company ("Data Analyst in … | FedEx Careers"). Each suggested fix shows the old and new value; nothing is written until the ticked rows are applied, and the new value is planned again on the server from what is stored. Values that look wrong but cannot be fixed by rule (a company that reads like a job title, a one-word role) are listed for a manual look.
+`/data-fixes` (a maintenance page, not in the main navigation) scans every record for noise the extractors now remove on the way in: Workday header text in the location ("remote type Hybrid locations … time type Full time"), LinkedIn chrome in the company ("Share Show more options", "Company logo for, …"), a careers-page title read as the company ("Data Analyst in … | FedEx Careers"). Each suggested fix shows the old and new value; nothing is written until the ticked rows are applied, and the new value is planned again on the server from what is stored. Values that look wrong but cannot be fixed by rule (a company that reads like a job title, a one-word role) are listed for a manual look.
 
 ### One company, several spellings
 

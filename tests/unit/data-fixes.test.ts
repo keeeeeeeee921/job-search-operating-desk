@@ -11,6 +11,11 @@ vi.mock("next/navigation", () => ({
 import { applyDataFixes } from "@/app/data-fixes/actions";
 import { planDataFixes } from "@/lib/data-fixes";
 import {
+  applyStoredIdentityCleanup,
+  planStoredIdentityCleanup,
+  restoreIdentityFields
+} from "@/lib/server/identity-cleanup";
+import {
   getIdentityRecords,
   insertJobsWithoutGoalEffects,
   resetDatabaseForTests
@@ -78,5 +83,19 @@ describe("data fixes", () => {
     const byId = new Map((await getIdentityRecords()).map((item) => [item.id, item]));
     expect(byId.get("fix-workday")?.location).toBe("STORE SUPPORT CENTER, ATLANTA");
     expect(byId.get("fix-linkedin")?.company).toBe("CVS Health Share Show more options");
+  });
+
+  it("bulk cleanup changes only fixable records and can be undone", async () => {
+    const before = new Map((await getIdentityRecords()).map((item) => [item.id, item]));
+    const backup = await applyStoredIdentityCleanup(await planStoredIdentityCleanup());
+
+    expect(backup.entries.map((entry) => entry.id).sort()).toEqual(["fix-linkedin", "fix-workday"]);
+    const after = new Map((await getIdentityRecords()).map((item) => [item.id, item]));
+    expect(after.get("fix-workday")?.location).toBe("STORE SUPPORT CENTER, ATLANTA");
+    expect(after.get("fix-manual")).toEqual(before.get("fix-manual"));
+    expect((await planStoredIdentityCleanup()).fixes).toHaveLength(0);
+
+    await restoreIdentityFields(backup);
+    expect(await getIdentityRecords()).toEqual([...before.values()]);
   });
 });

@@ -30,6 +30,9 @@ pnpm repair:extraction-noise
 pnpm repair:extraction-noise -- --apply
 ```
 
+   `--apply` keeps the old values in `.data/repair-backups/`; undo with
+   `pnpm repair:extraction-noise -- --restore <file>`.
+
 3. Anything the noise repair does not cover is fixed by hand on that record.
    The one-off patch-map scripts (`manual-fix:records`, `repair:records`) were
    removed on 2026-10-14 and remain in git history.
