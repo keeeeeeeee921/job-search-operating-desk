@@ -22,6 +22,7 @@ import type { JobRecord } from "@/lib/types";
 delete process.env.DATABASE_URL;
 delete process.env.DATABASE_URL_UNPOOLED;
 delete process.env.VERCEL;
+delete process.env.JOB_DESK_ACCESS_TOKEN;
 process.env.JOB_DESK_DB_DIR = ".data/job-desk-vitest-application-details";
 
 describe("application details helpers", () => {
