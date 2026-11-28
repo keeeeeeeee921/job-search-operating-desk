@@ -68,7 +68,7 @@ import {
   normalizePageNumber
 } from "@/lib/job-list";
 import { dailyGoalsTable, jobsTable, searchCyclesTable } from "@/lib/db/schema";
-import { findEmailMatches } from "@/lib/emailMatching";
+import { findEmailMatches, findRoleCompanyMatches } from "@/lib/emailMatching";
 import {
   QUERY_CACHE_BUCKET_LIMITS,
   QUERY_CACHE_MAX_ENTRIES,
@@ -2042,12 +2042,16 @@ export async function matchEmailAgainstActiveRecords(emailText: string) {
     return mergeEmailMatches(semanticMatches, keywordMatches);
   }
 
+  // A short "role title + company" line: score every Active record (a few
+  // hundred) so alias spellings and long titles are never missed.
+  const roleCompanyMatches = findRoleCompanyMatches(
+    input,
+    await getJobsByPool("active"),
+    EMAIL_PANEL_MAX_RESULTS
+  );
+
   if (inputKind === "query-like") {
-    const [keywordMatches, semanticMatches] = await Promise.all([
-      runKeywordEmailMatch(input),
-      runSemanticEmailMatch(input)
-    ]);
-    return mergeEmailMatches(keywordMatches, semanticMatches);
+    return roleCompanyMatches;
   }
 
   const [keywordMatches, semanticMatches] = await Promise.all([
@@ -2055,7 +2059,7 @@ export async function matchEmailAgainstActiveRecords(emailText: string) {
     runSemanticEmailMatch(input)
   ]);
 
-  return mergeEmailMatches(keywordMatches, semanticMatches);
+  return mergeEmailMatches(roleCompanyMatches, keywordMatches, semanticMatches);
 }
 
 

@@ -474,3 +474,28 @@ test("Email Match batch lists candidates per email and archives the ticked ones"
   await page.getByRole("button", { name: "Archive 1 selected to Rejected" }).click();
   await expect(page.getByText("Moved 1 to Rejected").first()).toBeVisible();
 });
+
+test("Email Match takes one role + company search per line", async ({ page }) => {
+  await page.goto("/update-by-email");
+  const input = page.getByLabel("Email text or job title and company");
+  await input.fill("Senior Data Analyst Brightline Consumer Goods\nPastry Chef Le Bernardin");
+  await input.press("Enter");
+
+  const batch = page.getByTestId("email-batch");
+  await expect(batch.getByText("Line 1")).toBeVisible();
+  await expect(batch.getByText("Line 2")).toBeVisible();
+  await expect(batch.getByText("No Active match.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Archive 1 selected to Rejected" })).toBeVisible();
+});
+
+test("an Active record can be marked rejected from its detail page", async ({ page }) => {
+  await page.goto("/active?cycle=older");
+  const link = page.getByRole("link", { name: "Data Analyst, Walmart Channel", exact: true });
+  await link.click();
+  await page.getByRole("button", { name: "Mark rejected" }).click();
+  await page.getByRole("button", { name: "Click again to confirm" }).click();
+  await page.waitForURL("**/active?cycle=older");
+  await expect(link).toHaveCount(0);
+  await page.goto("/rejected?q=Walmart+Channel");
+  await expect(page.getByText("Data Analyst, Walmart Channel").first()).toBeVisible();
+});

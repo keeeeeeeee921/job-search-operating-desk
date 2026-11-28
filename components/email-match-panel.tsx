@@ -8,7 +8,7 @@ import { useDemoMode } from "@/components/demo-mode-provider";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
-import { emailPreview, splitRejectionEmails } from "@/lib/batch-input";
+import { emailPreview, splitMatchInputs, splitRejectionEmails } from "@/lib/batch-input";
 import { useJobDeskStore } from "@/lib/store";
 import type { EmailMatch } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
@@ -28,6 +28,8 @@ export function EmailMatchPanel({
   // own candidates; the best one is ticked and nothing moves until "Archive
   // selected" is pressed.
   const [batch, setBatch] = useState<{ preview: string; matches: EmailMatch[] }[] | null>(null);
+  // "Email" when the batch was split on --- lines, "Line" for one search per line.
+  const [batchLabel, setBatchLabel] = useState<"Email" | "Line">("Email");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [isArchiving, setIsArchiving] = useState(false);
   const emptyState = !hasActiveJobs;
@@ -41,8 +43,9 @@ export function EmailMatchPanel({
 
     setIsMatching(true);
     try {
-      const emails = splitRejectionEmails(nextValue);
+      const emails = splitMatchInputs(nextValue);
       if (emails.length > 1) {
+        setBatchLabel(splitRejectionEmails(nextValue).length > 1 ? "Email" : "Line");
         const results = await matchRejectionEmails(emails);
         const groups = emails.map((email, index) => ({
           preview: emailPreview(email),
@@ -151,7 +154,7 @@ export function EmailMatchPanel({
               });
             }
           }}
-          placeholder={"Paste a rejection email or job title + company. Enter to match.\nSeveral emails: put a line with --- between them."}
+          placeholder={"Job title + company, or a rejection email. Enter to match.\nSeveral jobs: one per line (paste them). Several emails: a line with --- between them."}
           value={value}
         />
         <div className="mt-4 flex justify-end">
@@ -176,7 +179,7 @@ export function EmailMatchPanel({
               {batch.map((group, index) => (
                 <div className="rounded-2xl border border-border px-4 py-3" key={`${index}-${group.preview}`}>
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Email {index + 1}
+                    {batchLabel} {index + 1}
                   </p>
                   <p className="mt-1 text-sm text-foreground">{group.preview}</p>
                   {group.matches.length === 0 ? (

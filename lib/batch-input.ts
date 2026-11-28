@@ -36,3 +36,35 @@ export function emailPreview(value: string, maxLength = 90) {
     ? `${firstLine.slice(0, maxLength - 1)}…`
     : firstLine;
 }
+
+const EMAIL_LINE_SIGNALS =
+  /\b(dear|hi|hello|thank|thanks|regards|sincerely|unfortunately|regret|decided|applying|application|candidate)\b/i;
+
+/**
+ * Splits Email Match input into separate searches. "---" lines always split
+ * emails. Without them, two or more short lines that do not read like an
+ * email are taken as one "role title + company" search per line. Every line
+ * needs two or more words, so a role on one line and a one-word company on
+ * the next ("Data Analyst" / "Amazon") stays a single search.
+ */
+export function splitMatchInputs(value: string) {
+  const emails = splitRejectionEmails(value);
+  if (emails.length !== 1) {
+    return emails;
+  }
+
+  const lines = value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const looksLikeLines =
+    lines.length >= 2 &&
+    lines.every(
+      (line) =>
+        line.length <= 120 &&
+        line.split(/\s+/).length >= 2 &&
+        !EMAIL_LINE_SIGNALS.test(line)
+    );
+
+  return looksLikeLines ? lines.slice(0, MAX_BATCH_EMAILS) : emails;
+}

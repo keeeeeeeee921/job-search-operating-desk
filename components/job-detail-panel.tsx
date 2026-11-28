@@ -21,6 +21,7 @@ export function JobDetailPanel({
   record,
   backHref = "/active",
   onDelete,
+  onMarkRejected,
   onSaveComments,
   onSaveStage
 }: {
@@ -28,6 +29,8 @@ export function JobDetailPanel({
   /** The Active list view (cycle, query, page) this record was opened from. */
   backHref?: string;
   onDelete: () => Promise<void>;
+  /** Moves the record to Rejected. */
+  onMarkRejected: () => Promise<void>;
   onSaveComments: (comments: string) => Promise<void>;
   onSaveStage: (stage: JobStage) => Promise<void>;
 }) {
@@ -38,6 +41,18 @@ export function JobDetailPanel({
   const [descriptionOverflows, setDescriptionOverflows] = useState(false);
   const descriptionRef = useRef<HTMLDivElement>(null);
   const latestCommentsRef = useRef(record.comments);
+  // Two clicks to move to Rejected: the first arms the button for a few
+  // seconds. No browser confirm dialog, so browser automation is never stuck.
+  const [rejectArmed, setRejectArmed] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
+
+  useEffect(() => {
+    if (!rejectArmed) {
+      return;
+    }
+    const timer = window.setTimeout(() => setRejectArmed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [rejectArmed]);
 
   // Only offer "Show full description" when the clamp actually hides text.
   useLayoutEffect(() => {
@@ -149,6 +164,31 @@ export function JobDetailPanel({
               </option>
             ))}
           </select>
+          <button
+            className={
+              rejectArmed
+                ? "inline-flex items-center justify-center rounded-full border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-300 disabled:cursor-not-allowed disabled:opacity-60"
+                : "inline-flex items-center justify-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-60"
+            }
+            disabled={demoMode || isRejecting}
+            onClick={async () => {
+              if (!rejectArmed) {
+                setRejectArmed(true);
+                return;
+              }
+              setRejectArmed(false);
+              setIsRejecting(true);
+              try {
+                await onMarkRejected();
+              } finally {
+                setIsRejecting(false);
+              }
+            }}
+            title={demoMode ? DEMO_READ_ONLY_MESSAGE : undefined}
+            type="button"
+          >
+            {isRejecting ? "Moving…" : rejectArmed ? "Click again to confirm" : "Mark rejected"}
+          </button>
           {record.link ? (
             <a
               className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-accent/40"
