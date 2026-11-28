@@ -9,8 +9,6 @@ import {
 import { buildSearchLogFlow } from "@/lib/search-log-flow";
 import type {
   InterviewedCompany,
-  SearchLogBreakdownRow,
-  SearchLogBreakdowns,
   SearchCycle,
   SearchLogAnalytics
 } from "@/lib/types";
@@ -44,70 +42,6 @@ function InterviewedCompanies({ companies }: { companies: InterviewedCompany[] }
         </li>
       ))}
     </ul>
-  );
-}
-
-function formatRate(row: SearchLogBreakdownRow) {
-  return row.applied > 0 ? `${((row.screened / row.applied) * 100).toFixed(1)}%` : "–";
-}
-
-function BreakdownTable({ title, rows }: { title: string; rows: SearchLogBreakdownRow[] }) {
-  return (
-    <div className="min-w-0">
-      <h4 className="text-sm font-semibold text-foreground">{title}</h4>
-      <table className="mt-2 w-full text-sm tabular-nums">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="py-1 pr-3 font-medium" scope="col">Group</th>
-            <th className="py-1 pr-3 text-right font-medium" scope="col">Applied</th>
-            <th className="py-1 pr-3 text-right font-medium" scope="col">Screening+</th>
-            <th className="py-1 text-right font-medium" scope="col">Rate</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr className="border-t border-border" key={row.key}>
-              <th className="py-1.5 pr-3 text-left font-normal text-foreground" scope="row">
-                {row.label}
-              </th>
-              <td className="py-1.5 pr-3 text-right">{row.applied.toLocaleString("en-US")}</td>
-              <td className="py-1.5 pr-3 text-right">{row.screened.toLocaleString("en-US")}</td>
-              <td className="py-1.5 text-right">{formatRate(row)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/**
- * Applied vs. reached-Screening counts by where postings were found, whether
- * a tailored resume went out and days from posting to applying. These show
- * which groups did better together; they do not show why.
- */
-export function SearchLogBreakdownTables({
-  label,
-  breakdowns
-}: {
-  label: string;
-  breakdowns: SearchLogBreakdowns;
-}) {
-  return (
-    <details className="mt-4 rounded-2xl border border-border px-4 py-3" data-testid={`search-log-breakdowns-${cycleSlug(label)}`}>
-      <summary className="cursor-pointer text-sm font-semibold text-foreground">
-        Breakdown by channel, resume and days to apply
-      </summary>
-      <div className="mt-3 grid gap-6 lg:grid-cols-3">
-        <BreakdownTable rows={breakdowns.byChannel} title="Found on" />
-        <BreakdownTable rows={breakdowns.byResume} title="Resume" />
-        <BreakdownTable rows={breakdowns.byDaysToApply} title="Days from posting to applying" />
-      </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Groups that did better together, not proof that one caused the other. Records saved
-        before these fields existed count as not recorded.
-      </p>
-    </details>
   );
 }
 
@@ -251,9 +185,6 @@ export function SearchLogPage({
                     </div>
                   }
                 />
-                {cycle.breakdowns ? (
-                  <SearchLogBreakdownTables breakdowns={cycle.breakdowns} label={cycle.label} />
-                ) : null}
               </section>
             ))}
           </div>

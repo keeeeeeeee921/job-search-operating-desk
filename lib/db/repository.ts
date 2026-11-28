@@ -939,10 +939,7 @@ export async function getSearchLogAnalytics(): Promise<SearchLogAnalytics> {
       pool: jobsTable.pool,
       stage: jobsTable.stage,
       searchCycleLabel: jobsTable.searchCycleLabel,
-      company: jobsTable.company,
-      channel: jobsTable.channel,
-      resumeFile: jobsTable.resumeFile,
-      postedDate: jobsTable.postedDate
+      company: jobsTable.company
     })
     .from(jobsTable);
 
@@ -952,10 +949,7 @@ export async function getSearchLogAnalytics(): Promise<SearchLogAnalytics> {
       pool: row.pool as JobPool,
       stage: normalizeJobStage(row.stage, row.pool as JobPool),
       searchCycleLabel: row.searchCycleLabel,
-      company: row.company,
-      channel: row.channel,
-      resumeFile: row.resumeFile,
-      postedDate: row.postedDate
+      company: row.company
     })),
     cycles
   );
