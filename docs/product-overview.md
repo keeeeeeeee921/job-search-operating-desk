@@ -13,7 +13,7 @@ Personal job tracking wastes time on repetitive, messy work. This project is a q
 - Review incomplete records instead of inventing fields
 - Search the current Active working set and keep Rejected records separate
 - Track stage and follow-up notes on each application
-- Match rejection emails back to Active jobs
+- Match rejection emails back to Active jobs, one at a time or several at once (separated by a `---` line), ticking which records to archive
 - Compare application outcomes by search cycle with a drill-down funnel: every cycle drawn to scale, one click to zoom into the interviewed subset
 - Keep one story per search cycle (title, goals, approach, summary image), edited in the app
 - Track daily Apply / Connect / Follow counts
@@ -23,6 +23,8 @@ Personal job tracking wastes time on repetitive, messy work. This project is a q
 ### Capture from a job link
 
 Paste a link and press Enter. The app detects the likely source, attempts extraction, validates required fields, checks for duplicates against both Active and Rejected (so a role that already turned you down shows up before you save it again), and only saves to Active when the record is complete enough.
+
+Several links can go in at once (spaces or one per line). They are read one after another; a link that needs review or looks like a duplicate pauses the queue until it is saved or cancelled, then the next one starts. In the review window the fields keep the order they opened in, and a field filled from URL hints alone can be confirmed with "Looks right" (or all of them at once) instead of being retyped.
 
 ### Capture from pasted job text
 

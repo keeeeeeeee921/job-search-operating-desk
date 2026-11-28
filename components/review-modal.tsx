@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -48,21 +48,35 @@ export function ReviewModal({
     setLocalDraft(draft);
   }, [draft]);
 
+  // Order the fields once per incoming draft. Re-sorting on every keystroke
+  // made a field jump away as soon as its issue was fixed.
+  const sortedFields = useMemo(() => {
+    if (!draft) {
+      return [...requiredJobFields];
+    }
+    return [...requiredJobFields].sort((left, right) => {
+      const leftIssues = issueForField(draft.issues, left);
+      const rightIssues = issueForField(draft.issues, right);
+      if (leftIssues.length !== rightIssues.length) {
+        return rightIssues.length - leftIssues.length;
+      }
+
+      const leftScore = draft.confidenceScores?.[left] ?? 0;
+      const rightScore = draft.confidenceScores?.[right] ?? 0;
+      return leftScore - rightScore;
+    });
+  }, [draft]);
+
   if (!localDraft) {
     return null;
   }
 
-  const sortedFields = [...requiredJobFields].sort((left, right) => {
-    const leftIssues = issueForField(localDraft.issues, left);
-    const rightIssues = issueForField(localDraft.issues, right);
-    if (leftIssues.length !== rightIssues.length) {
-      return rightIssues.length - leftIssues.length;
-    }
-
-    const leftScore = localDraft.confidenceScores?.[left] ?? 0;
-    const rightScore = localDraft.confidenceScores?.[right] ?? 0;
-    return leftScore - rightScore;
-  });
+  const derivedFields = requiredJobFields.filter(
+    (field) =>
+      localDraft.fieldOrigins[field] === "derived" && localDraft[field].trim() !== ""
+  );
+  const confirmField = (current: JobDraft, field: JobField) =>
+    mergeDraftField(current, field, current[field]);
 
   return (
     <Dialog
@@ -126,6 +140,16 @@ export function ReviewModal({
                       {formatFieldOriginLabel(localDraft.fieldOrigins[field] ?? "missing")}
                     </p>
                   </div>
+                  {localDraft.fieldOrigins[field] === "derived" && value.trim() ? (
+                    <Button
+                      className="mt-3"
+                      data-testid={`confirm-field-${field}`}
+                      onClick={() => setLocalDraft(confirmField(localDraft, field))}
+                      tone="secondary"
+                    >
+                      Looks right
+                    </Button>
+                  ) : null}
                   {confidenceScore !== undefined ? (
                     <p className="mt-2 text-[11px] text-muted-foreground">
                       Confidence {Math.round(confidenceScore * 100)}%
@@ -192,6 +216,17 @@ export function ReviewModal({
           <Button onClick={onCancel} tone="ghost">
             Cancel
           </Button>
+          {derivedFields.length > 1 ? (
+            <Button
+              data-testid="confirm-all-derived"
+              onClick={() =>
+                setLocalDraft(derivedFields.reduce(confirmField, localDraft))
+              }
+              tone="secondary"
+            >
+              All {derivedFields.length} look right
+            </Button>
+          ) : null}
           <Button
             disabled={localDraft.issues.length > 0}
             onClick={() => onSave(localDraft)}

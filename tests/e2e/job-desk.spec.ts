@@ -15,7 +15,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 test("saves a fully extracted job into Active", async ({ page, baseURL }) => {
   await page.goto("/");
   await expect(page.getByText("0 / 10").first()).toBeVisible();
-  await page.getByPlaceholder("Paste a job link and press Enter").fill(
+  await page.getByPlaceholder("Paste a job link (or several) and press Enter").fill(
     `${baseURL}/mock-jobs/aurora-data-analyst`
   );
   await page.keyboard.press("Enter");
@@ -29,7 +29,7 @@ test("saves a fully extracted job into Active", async ({ page, baseURL }) => {
 
 test("requires review when extraction is incomplete", async ({ page }) => {
   await page.goto("/");
-  await page.getByPlaceholder("Paste a job link and press Enter").fill(
+  await page.getByPlaceholder("Paste a job link (or several) and press Enter").fill(
     "https://www.linkedin.com/jobs/view/123456"
   );
   await page.keyboard.press("Enter");
@@ -69,7 +69,7 @@ As a FedEx Intern, you will be working on projects gaining valuable, real-world 
 
 test("shows duplicate modal and respects cancel or continue", async ({ page, baseURL }) => {
   await page.goto("/");
-  await page.getByPlaceholder("Paste a job link and press Enter").fill(
+  await page.getByPlaceholder("Paste a job link (or several) and press Enter").fill(
     `${baseURL}/mock-jobs/ibm-canada-associate-business-analyst-duplicate`
   );
   await page.keyboard.press("Enter");
@@ -403,6 +403,76 @@ test("Data Fixes lists suggested cleanups without changing anything on load", as
   await expect(page.getByRole("heading", { name: "Data fixes" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Suggested fixes \(\d+\)$/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Needs a manual look \(\d+\)$/ })).toBeVisible();
+});
+
+test("pasting several links saves each one in turn", async ({ page, baseURL }) => {
+  await page.goto("/");
+  await page
+    .getByPlaceholder("Paste a job link (or several) and press Enter")
+    .fill(`${baseURL}/mock-jobs/aurora-data-analyst ${baseURL}/mock-jobs/zuru-business-analyst`);
+  await page.keyboard.press("Enter");
+
+  // Aurora Labs was saved by an earlier test, so its link stops the queue on
+  // the duplicate warning; skipping it moves on to the next link.
+  await expect(page.getByRole("heading", { name: "Possible duplicate" })).toBeVisible();
+  await expect(page.getByTestId("link-batch-progress")).toHaveText("Link 1 of 2 · 1 waiting");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  // The ZURU link may or may not be flagged as a duplicate of the seeded
+  // ZURU Toys Business Analyst, depending on which earlier tests ran; if it
+  // is, saving it anyway ends the batch.
+  await expect(page.getByTestId("link-batch-progress")).toHaveText("Link 2 of 2");
+  const finished = page.getByText("Finished 2 links").first();
+  const saveAnyway = page.getByRole("button", { name: "Save anyway" });
+  // The cancelled warning can still be fading out at this point, so a
+  // visible "Save anyway" may belong to it; retry until the batch finishes.
+  await expect(async () => {
+    if (await finished.isVisible()) {
+      return;
+    }
+    await saveAnyway.click({ timeout: 1_000 });
+    await expect(finished).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.goto("/active?q=ZURU");
+  await expect(page.getByRole("link", { name: "Business Analyst", exact: true }).first()).toBeVisible();
+});
+
+test("review modal keeps its field order and confirms URL hints in one click", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page
+    .getByPlaceholder("Paste a job link (or several) and press Enter")
+    .fill("https://www.linkedin.com/jobs/view/business-analyst-at-acme-robotics-4012345678");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Review before saving" })).toBeVisible();
+
+  const dialog = page.getByRole("dialog");
+  const labelsBefore = await dialog.locator("p.text-sm.font-semibold").allTextContents();
+  await expect(dialog.getByText("came from the link and should be checked")).toHaveCount(2);
+  await dialog.getByTestId("confirm-all-derived").click();
+  await expect(dialog.getByText("came from the link and should be checked")).toHaveCount(0);
+  await dialog.getByLabel("Location").fill("Remote");
+  const labelsAfter = await dialog.locator("p.text-sm.font-semibold").allTextContents();
+  expect(labelsAfter).toEqual(labelsBefore);
+});
+
+test("Email Match batch lists candidates per email and archives the ticked ones", async ({
+  page
+}) => {
+  await page.goto("/update-by-email");
+  const emailInput = page.getByLabel("Email text or job title and company");
+  await emailInput.fill(
+    "Thank you for applying to the Supply Chain Data Analyst role with Northgate Logistics. We have chosen other candidates.\n---\nThis note is about nothing we track at all."
+  );
+  await emailInput.press("Enter");
+
+  const batch = page.getByTestId("email-batch");
+  await expect(batch.getByText("Email 1")).toBeVisible();
+  await expect(batch.getByText("Email 2")).toBeVisible();
+  await expect(batch.getByText("No Active match.")).toBeVisible();
+  await page.getByRole("button", { name: "Archive 1 selected to Rejected" }).click();
+  await expect(page.getByText("Moved 1 to Rejected").first()).toBeVisible();
 });
 
 test("application details save on the detail page and feed the Search Log breakdown", async ({

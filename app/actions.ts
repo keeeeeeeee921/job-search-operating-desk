@@ -1,5 +1,6 @@
 "use server";
 
+import { MAX_BATCH_EMAILS } from "@/lib/batch-input";
 import {
   inferApplicationChannel,
   normalizeApplicationChannel,
@@ -285,4 +286,16 @@ export async function matchRejectionEmail(
 ): Promise<EmailMatch[]> {
   await assertReadAllowed();
   return matchEmailAgainstActiveRecords(emailText);
+}
+
+/** Matches each pasted email on its own, in the order given. */
+export async function matchRejectionEmails(
+  emailTexts: string[]
+): Promise<EmailMatch[][]> {
+  await assertReadAllowed();
+  const results: EmailMatch[][] = [];
+  for (const emailText of emailTexts.slice(0, MAX_BATCH_EMAILS)) {
+    results.push(await matchEmailAgainstActiveRecords(emailText));
+  }
+  return results;
 }
