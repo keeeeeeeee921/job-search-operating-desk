@@ -20,6 +20,6 @@ With `JOB_DESK_PUBLIC_DEMO=true`:
 
 - Opening the demo URL lands on the home page, not `/login`.
 - `/active` shows seed companies such as Aurora Labs, Northgate Logistics and IBM Canada, with none of the real applications.
-- "Review job", "Archive to Rejected" and "Save details" are disabled or answer with the read-only message.
+- The add-a-job box on the home page and "Archive to Rejected" on Email Match are disabled.
 
 If the demo ever shows real records, remove the database variables from the demo project and redeploy.
