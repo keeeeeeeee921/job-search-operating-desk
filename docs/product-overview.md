@@ -52,6 +52,10 @@ The duplicate check, search and Email Match treat spellings of the same employer
 
 `GET /api/records/search?q=<company or role>` answers with every matching record across Active (all cycles) and Rejected, plus a count per list. Repeat `q` to check up to 60 companies in one request; `limit` caps the records per list (default 10, at most 50). It is read-only and sits behind the same access-token cookie as the pages, so call it from a signed-in tab, for example `await fetch("/api/records/search?q=Amazon&q=Target").then((r) => r.json())`.
 
+### Record where an application came from
+
+Each Active record's detail page has an `Application details` card: where the posting was found (Jobright, company site, LinkedIn, referral, other), the tailored resume file that was sent (empty means the generic resume) and the posting's real publish date from the employer's site. Links on jobright.ai or linkedin.com set the channel at save time; everything else starts as not recorded. The Search Log shows, per cycle, applied and Screening+ counts grouped by these three, plus days from posting to applying. The groups show what did better together, not what caused it.
+
 ### Update from a rejection email
 
 Paste rejection email text or a `job title + company` query to find the most likely Active records and move the correct one into Rejected.

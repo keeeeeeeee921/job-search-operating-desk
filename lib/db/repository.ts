@@ -53,6 +53,7 @@ import {
 } from "@/lib/company-identity";
 import { DEMO_READ_ONLY_MESSAGE, isPublicDemoMode } from "@/lib/demo-mode";
 import { normalizeJobStage } from "@/lib/job-stage";
+import { normalizeApplicationChannel } from "@/lib/application-details";
 import {
   getCurrentSearchCycle,
   getSearchCycleStartInstant,
@@ -83,6 +84,7 @@ import {
   type DailyGoalsState,
   type EmailMatch,
   type GoalKey,
+  type ApplicationChannel,
   type JobListItem,
   type JobPool,
   type JobRecord,
@@ -245,7 +247,10 @@ function mapJobRow(row: typeof jobsTable.$inferSelect): JobRecord {
     applyCountedDateKey: row.applyCountedDateKey,
     sourceType: row.sourceType as JobRecord["sourceType"],
     sourceConfidence: row.sourceConfidence as JobRecord["sourceConfidence"],
-    extractionStatus: row.extractionStatus as JobRecord["extractionStatus"]
+    extractionStatus: row.extractionStatus as JobRecord["extractionStatus"],
+    channel: normalizeApplicationChannel(row.channel),
+    resumeFile: row.resumeFile ?? "",
+    postedDate: row.postedDate ?? null
   };
 }
 
@@ -920,7 +925,10 @@ export async function getSearchLogAnalytics(): Promise<SearchLogAnalytics> {
       pool: record.pool,
       stage: normalizeJobStage(record.stage, record.pool),
       searchCycleLabel: record.searchCycleLabel,
-      company: record.company
+      company: record.company,
+      channel: record.channel ?? null,
+      resumeFile: record.resumeFile ?? "",
+      postedDate: record.postedDate ?? null
     }));
     return buildSearchLogAnalyticsFromRows(rows, cycles);
   }
@@ -931,7 +939,10 @@ export async function getSearchLogAnalytics(): Promise<SearchLogAnalytics> {
       pool: jobsTable.pool,
       stage: jobsTable.stage,
       searchCycleLabel: jobsTable.searchCycleLabel,
-      company: jobsTable.company
+      company: jobsTable.company,
+      channel: jobsTable.channel,
+      resumeFile: jobsTable.resumeFile,
+      postedDate: jobsTable.postedDate
     })
     .from(jobsTable);
 
@@ -941,7 +952,10 @@ export async function getSearchLogAnalytics(): Promise<SearchLogAnalytics> {
       pool: row.pool as JobPool,
       stage: normalizeJobStage(row.stage, row.pool as JobPool),
       searchCycleLabel: row.searchCycleLabel,
-      company: row.company
+      company: row.company,
+      channel: row.channel,
+      resumeFile: row.resumeFile,
+      postedDate: row.postedDate
     })),
     cycles
   );
@@ -1742,9 +1756,39 @@ export async function updateJobRecord(record: JobRecord) {
       applyCountedDateKey: record.applyCountedDateKey,
       sourceType: record.sourceType,
       sourceConfidence: record.sourceConfidence,
-      extractionStatus: record.extractionStatus
+      extractionStatus: record.extractionStatus,
+      ...(record.channel !== undefined ? { channel: record.channel } : {}),
+      ...(record.resumeFile !== undefined ? { resumeFile: record.resumeFile } : {}),
+      ...(record.postedDate !== undefined ? { postedDate: record.postedDate } : {})
     })
     .where(eq(jobsTable.id, record.id));
+  clearQueryCaches();
+}
+
+export async function updateJobApplicationDetails(
+  id: string,
+  details: { channel: ApplicationChannel | null; resumeFile: string; postedDate: string | null }
+) {
+  assertWritable();
+  await ensureDatabaseReady();
+
+  if (shouldUseLocalFallback()) {
+    const record = (await getAllLocalRecords()).find((job) => job.id === id);
+    if (record) {
+      await updateLocalJobRecord({ ...record, ...details });
+    }
+    clearQueryCaches();
+    return;
+  }
+
+  await getDb()
+    .update(jobsTable)
+    .set({
+      channel: details.channel,
+      resumeFile: details.resumeFile,
+      postedDate: details.postedDate
+    })
+    .where(eq(jobsTable.id, id));
   clearQueryCaches();
 }
 
