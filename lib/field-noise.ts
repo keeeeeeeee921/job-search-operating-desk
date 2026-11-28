@@ -143,7 +143,12 @@ const LOCATION_AGGREGATOR_PREFIX = /^(?:amazon\.jobs|linkedin|indeed|glassdoor)\
  */
 const WORKDAY_HEADER_TAIL =
   /\s*\b(?:time\s+type|posted\s+on|job\s+requisition\s+id|time\s+left\s+to\s+apply|end\s+date)\b.*$/i;
-const WORKDAY_LOCATIONS_LABEL = /^(?:.*?\b)?(?:remote\s+type\s+\S+(?:\s*-\s*\S+)?\s+)?locations?\s+(?=\S)/i;
+// Text before the label is header chrome ("remote type Hybrid", "Office",
+// "Senior Data Analyst Apply") only when it has no comma; a comma means it is
+// already a list of places, which must be kept.
+const WORKDAY_LOCATIONS_LABEL = /^(?:[^,]*?\b)?(?:remote\s+type\s+\S+(?:\s*-\s*\S+)?\s+)?locations?\s+(?=\S)/i;
+/** The "View Fewer Locations" / "View More Locations" toggle between lists. */
+const WORKDAY_LOCATIONS_TOGGLE = /\s*\bview\s+(?:fewer|more|all)\s+locations\b\s*/gi;
 const WORKDAY_REMOTE_TYPE_ONLY = /^remote\s+type\s+\S+(?:\s*-\s*\S+)?\s+/i;
 
 /** True when a location still carries Workday header labels. */
@@ -158,11 +163,17 @@ function stripWorkdayHeader(value: string) {
   }
 
   let cleaned = value.replace(WORKDAY_HEADER_TAIL, "");
+  cleaned = cleaned.replace(WORKDAY_LOCATIONS_TOGGLE, " · ");
   if (WORKDAY_LOCATIONS_LABEL.test(cleaned)) {
-    cleaned = cleaned.replace(WORKDAY_LOCATIONS_LABEL, "");
+    // The label can repeat ("locations locations Plano, TX").
+    for (let pass = 0; pass < 3 && WORKDAY_LOCATIONS_LABEL.test(cleaned); pass += 1) {
+      cleaned = cleaned.replace(WORKDAY_LOCATIONS_LABEL, "");
+    }
   } else {
     cleaned = cleaned.replace(WORKDAY_REMOTE_TYPE_ONLY, "");
   }
+  // A label left after a separator: "… Jacksonville, Florida · locations New York".
+  cleaned = cleaned.replace(/(·\s*)locations?\s+(?=[A-Z])/gi, "$1");
 
   // Store and campus codes ("STORE SUPPORT CENTER, ATLANTA - 9090").
   cleaned = cleaned.replace(/\s+-\s+\d{3,6}\b/g, "");
@@ -270,8 +281,20 @@ export function cleanCompanyNoise(value: string) {
   );
 }
 
+/**
+ * Runs the cleanup until nothing changes, so one pass leaves a value that a
+ * second pass would not touch again.
+ */
 export function cleanLocationNoise(value: string) {
-  return restoreAcronymCasing(stripLocationNoise(value));
+  let current = value;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = restoreAcronymCasing(stripLocationNoise(current));
+    if (next === current) {
+      break;
+    }
+    current = next;
+  }
+  return current;
 }
 
 export type JobIdentityFields = {
