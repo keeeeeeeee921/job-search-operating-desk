@@ -5,7 +5,10 @@ import { dailyGoalsTable, jobsTable } from "@/lib/db/schema";
 import {
   archiveJobRecord,
   getDailyGoalsState,
+  getPotentialDuplicateCandidates,
   insertJob,
+  insertJobsWithoutGoalEffects,
+  searchAllRecords,
   updateComments,
   updateDailyGoalState
 } from "@/lib/db/repository";
@@ -15,6 +18,11 @@ import { getEasternDateKey } from "@/lib/utils";
 const postgresEnabled = Boolean(process.env.DATABASE_URL);
 const smokeId = "postgres-smoke-job";
 const triggerSmokeId = "postgres-smoke-trigger-job";
+const duplicateSmokeIds = [
+  "postgres-smoke-dup-rejected",
+  "postgres-smoke-dup-noise-1",
+  "postgres-smoke-dup-noise-2"
+];
 
 describe.skipIf(!postgresEnabled)("postgres smoke", () => {
   afterAll(async () => {
@@ -24,6 +32,9 @@ describe.skipIf(!postgresEnabled)("postgres smoke", () => {
 
     await getDb().delete(jobsTable).where(eq(jobsTable.id, smokeId));
     await getDb().delete(jobsTable).where(eq(jobsTable.id, triggerSmokeId));
+    for (const id of duplicateSmokeIds) {
+      await getDb().delete(jobsTable).where(eq(jobsTable.id, id));
+    }
     await closeDb();
   });
 
@@ -151,5 +162,56 @@ describe.skipIf(!postgresEnabled)("postgres smoke", () => {
     } else {
       await db.delete(dailyGoalsTable).where(eq(dailyGoalsTable.dateKey, today));
     }
+  });
+  it("checks duplicates against Rejected and searches every list on real Postgres", async () => {
+    const base = {
+      location: "Austin, Texas, United States",
+      link: "",
+      jobDescription: "Pricing analysis for grocery categories.",
+      searchCycleLabel: null,
+      comments: "",
+      applyCountedDateKey: null,
+      sourceType: "company" as const,
+      sourceConfidence: "high" as const,
+      extractionStatus: "confirmed" as const
+    };
+    const rejected: JobRecord = {
+      ...base,
+      id: duplicateSmokeIds[0]!,
+      roleTitle: "Smoke Pricing Analyst",
+      company: "Smoke Duplicate Foods",
+      timestamp: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+      pool: "rejected",
+      stage: "rejected"
+    };
+    const noise: JobRecord[] = duplicateSmokeIds.slice(1).map((id, index) => ({
+      ...base,
+      id,
+      roleTitle: "Smoke Pricing Analyst",
+      company: `Smoke Noise ${index}`,
+      timestamp: new Date(Date.now() - index * 1_000).toISOString(),
+      pool: "active",
+      stage: "no_response"
+    }));
+    await insertJobsWithoutGoalEffects([...noise, rejected]);
+
+    const candidates = await getPotentialDuplicateCandidates({
+      company: "Smoke Duplicate Foods",
+      roleTitle: "Smoke Pricing Analyst",
+      limit: 2
+    });
+    expect(candidates[0]?.id).toBe(rejected.id);
+    expect(candidates).toHaveLength(2);
+
+    const activeOnly = await getPotentialDuplicateCandidates({
+      company: "Smoke Duplicate Foods",
+      roleTitle: "Smoke Pricing Analyst",
+      pools: ["active"]
+    });
+    expect(activeOnly.some((record) => record.id === rejected.id)).toBe(false);
+
+    const result = await searchAllRecords({ query: "Smoke Duplicate Foods" });
+    expect(result.counts.rejected).toBe(1);
+    expect(result.records[0]).toMatchObject({ id: rejected.id, pool: "rejected" });
   });
 });

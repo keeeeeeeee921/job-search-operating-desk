@@ -19,6 +19,7 @@ import {
   resetCurrentEnvironmentToSeedState,
   resetDatabaseForTests,
   searchActiveJobsPage,
+  searchAllRecords,
   searchJobsPage,
   updateComments,
   updateDailyGoalState,
@@ -186,7 +187,109 @@ describe("repository", () => {
 
     expect(candidates.length).toBeGreaterThan(0);
     expect(candidates.length).toBeLessThanOrEqual(2);
-    expect(candidates.every((record) => record.pool === "active")).toBe(true);
+  });
+
+  function makeRecord(overrides: Partial<JobRecord> & Pick<JobRecord, "id">): JobRecord {
+    return {
+      roleTitle: "Data Analyst",
+      company: "Acme Retail",
+      location: "Austin, Texas, United States",
+      link: "",
+      jobDescription: "Analyze store sales and build dashboards.",
+      timestamp: new Date(Date.now() - 60_000).toISOString(),
+      pool: "active",
+      stage: "no_response",
+      searchCycleLabel: null,
+      comments: "",
+      applyCountedDateKey: null,
+      sourceType: "company",
+      sourceConfidence: "high",
+      extractionStatus: "confirmed",
+      ...overrides
+    };
+  }
+
+  it("includes rejected records in duplicate candidates by default", async () => {
+    const rejected = makeRecord({
+      id: "dup-rejected-acme",
+      company: "Acme Duplicate Check Co",
+      roleTitle: "Business Data Analyst I",
+      pool: "rejected",
+      stage: "rejected"
+    });
+    await insertJobsWithoutGoalEffects([rejected]);
+
+    const candidates = await getPotentialDuplicateCandidates({
+      company: "Acme Duplicate Check Co",
+      roleTitle: "Business Data Analyst I"
+    });
+    expect(candidates.some((record) => record.id === rejected.id)).toBe(true);
+
+    const activeOnly = await getPotentialDuplicateCandidates({
+      company: "Acme Duplicate Check Co",
+      roleTitle: "Business Data Analyst I",
+      pools: ["active"]
+    });
+    expect(activeOnly.some((record) => record.id === rejected.id)).toBe(false);
+  });
+
+  it("keeps same-company matches ahead of newer role-token matches", async () => {
+    const target = makeRecord({
+      id: "dup-strong-target",
+      company: "Quillmark Foods",
+      roleTitle: "Pricing Analyst",
+      timestamp: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+      pool: "rejected",
+      stage: "rejected"
+    });
+    const noise = Array.from({ length: 8 }, (_, index) =>
+      makeRecord({
+        id: `dup-token-noise-${index}`,
+        company: `Noise Company ${index}`,
+        roleTitle: "Pricing Analyst",
+        timestamp: new Date(Date.now() - index * 1_000).toISOString()
+      })
+    );
+    await insertJobsWithoutGoalEffects([...noise, target]);
+
+    const candidates = await getPotentialDuplicateCandidates({
+      company: "Quillmark Foods",
+      roleTitle: "Pricing Analyst",
+      limit: 3
+    });
+    expect(candidates[0]?.id).toBe(target.id);
+    expect(candidates).toHaveLength(3);
+  });
+
+  it("searches every record at once and reports counts per list", async () => {
+    await insertJobsWithoutGoalEffects([
+      makeRecord({ id: "all-search-active", company: "Zephyr Outdoor" }),
+      makeRecord({
+        id: "all-search-rejected-1",
+        company: "Zephyr Outdoor",
+        pool: "rejected",
+        stage: "rejected"
+      }),
+      makeRecord({
+        id: "all-search-rejected-2",
+        company: "Zephyr Outdoor",
+        roleTitle: "BI Analyst",
+        pool: "rejected",
+        stage: "round_1"
+      })
+    ]);
+
+    const result = await searchAllRecords({ query: "zephyr outdoor", limit: 10 });
+    expect(result.counts.rejected).toBe(2);
+    expect(result.counts.active_current + result.counts.active_older).toBe(1);
+    expect(result.records).toHaveLength(3);
+    expect(result.records.find((record) => record.id === "all-search-rejected-2")).toMatchObject({
+      pool: "rejected",
+      stage: "round_1"
+    });
+
+    const empty = await searchAllRecords({ query: "   " });
+    expect(empty.records).toHaveLength(0);
   });
 
   it("prefilters email matching candidates from active records only", async () => {

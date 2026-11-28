@@ -22,7 +22,7 @@ Personal job tracking wastes time on repetitive, messy work. This project is a q
 
 ### Capture from a job link
 
-Paste a link and press Enter. The app detects the likely source, attempts extraction, validates required fields, checks for duplicates, and only saves to Active when the record is complete enough.
+Paste a link and press Enter. The app detects the likely source, attempts extraction, validates required fields, checks for duplicates against both Active and Rejected (so a role that already turned you down shows up before you save it again), and only saves to Active when the record is complete enough.
 
 ### Capture from pasted job text
 
@@ -38,7 +38,11 @@ If required fields are missing or extraction confidence is low, the app pauses f
 
 ### Manage the working set
 
-Active records are searchable by company or role. Each record keeps its source, search cycle, stage, job description, and follow-up notes together. Rejected applications live in a separate archive.
+Active records are searchable by company or role. Each record keeps its source, search cycle, stage, job description, and follow-up notes together. Rejected applications live in a separate archive. A search on Active or Rejected also says how many matches the other lists hold (older cycles, Rejected or Active) and links to them.
+
+### Check a company before applying
+
+`GET /api/records/search?q=<company or role>` answers with every matching record across Active (all cycles) and Rejected, plus a count per list. Repeat `q` to check up to 60 companies in one request; `limit` caps the records per list (default 10, at most 50). It is read-only and sits behind the same access-token cookie as the pages, so call it from a signed-in tab, for example `await fetch("/api/records/search?q=Amazon&q=Target").then((r) => r.json())`.
 
 ### Update from a rejection email
 

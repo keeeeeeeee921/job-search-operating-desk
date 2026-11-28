@@ -83,6 +83,34 @@ function CycleToggle({
   );
 }
 
+/** A link to the same search on another list, shown when it has matches. */
+export type OtherMatchLink = {
+  label: string;
+  count: number;
+  href: string;
+};
+
+function OtherMatches({ links }: { links: OtherMatchLink[] }) {
+  const withMatches = links.filter((link) => link.count > 0);
+  if (withMatches.length === 0) {
+    return null;
+  }
+
+  return (
+    <p className="px-1 text-sm text-muted-foreground" data-testid="other-matches">
+      Also matches in{" "}
+      {withMatches.map((link, index) => (
+        <span key={link.href}>
+          {index > 0 ? " · " : null}
+          <Link className="font-semibold text-accent hover:underline" href={link.href}>
+            {link.label} ({link.count})
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function formatRange(pageData: PaginatedJobListResult) {
   if (pageData.totalPages <= 1) {
     return `${pageData.totalCount} records`;
@@ -101,7 +129,8 @@ export function ListPageView({
   searchPlaceholder = "Search Active by company or role",
   detailBasePath,
   query = "",
-  cycleView
+  cycleView,
+  otherMatches = []
 }: {
   title: string;
   pageData: PaginatedJobListResult;
@@ -111,6 +140,7 @@ export function ListPageView({
   detailBasePath?: string;
   query?: string;
   cycleView?: SearchCycleView;
+  otherMatches?: OtherMatchLink[];
 }) {
   const olderCycles = cycleView?.mode === "older";
   const pageHref = (page: number) =>
@@ -161,6 +191,8 @@ export function ListPageView({
           ) : null}
         </div>
       ) : null}
+
+      {query ? <OtherMatches links={otherMatches} /> : null}
 
       <JobRecordTable
         detailBasePath={detailBasePath}
