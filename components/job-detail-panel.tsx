@@ -4,10 +4,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ExternalLink } from "lucide-react";
 import { useDemoMode } from "@/components/demo-mode-provider";
-import {
-  ApplicationDetailsForm,
-  type ApplicationDetailsValues
-} from "@/components/application-details-form";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,8 +22,7 @@ export function JobDetailPanel({
   backHref = "/active",
   onDelete,
   onSaveComments,
-  onSaveStage,
-  onSaveDetails
+  onSaveStage
 }: {
   record: JobRecord;
   /** The Active list view (cycle, query, page) this record was opened from. */
@@ -35,7 +30,6 @@ export function JobDetailPanel({
   onDelete: () => Promise<void>;
   onSaveComments: (comments: string) => Promise<void>;
   onSaveStage: (stage: JobStage) => Promise<void>;
-  onSaveDetails?: (values: ApplicationDetailsValues) => Promise<void>;
 }) {
   const demoMode = useDemoMode();
   const [comments, setComments] = useState(record.comments);
@@ -204,9 +198,6 @@ export function JobDetailPanel({
             </p>
           ) : null}
         </Surface>
-        {onSaveDetails ? (
-          <ApplicationDetailsForm disabled={demoMode} onSave={onSaveDetails} record={record} />
-        ) : null}
 
         <Surface className="p-5 sm:p-6">
           <h2 className="text-xl font-semibold text-foreground">Job description</h2>

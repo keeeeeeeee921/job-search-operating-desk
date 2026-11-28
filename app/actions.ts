@@ -1,12 +1,6 @@
 "use server";
 
 import { MAX_BATCH_EMAILS } from "@/lib/batch-input";
-import {
-  inferApplicationChannel,
-  normalizeApplicationChannel,
-  normalizePostedDate,
-  normalizeResumeFile
-} from "@/lib/application-details";
 import { findDuplicateCandidates } from "@/lib/duplicateDetection";
 import { draftFromExtraction } from "@/lib/extractor";
 import { cleanJobIdentityFields } from "@/lib/field-noise";
@@ -21,7 +15,6 @@ import {
   matchEmailAgainstActiveRecords,
   updateComments,
   updateDailyGoalState,
-  updateJobApplicationDetails,
   updateJobStage
 } from "@/lib/server/job-actions-helpers";
 import {
@@ -81,7 +74,7 @@ function createRecordFromDraft(
     sourceType: draft.sourceType,
     sourceConfidence: draft.sourceConfidence,
     extractionStatus: confirmedOrigins ? "confirmed" : "needs_review",
-    channel: inferApplicationChannel(draft.link),
+    channel: null,
     resumeFile: "",
     postedDate: null
   };
@@ -218,28 +211,6 @@ export async function updateActiveJobStage(
   }
 
   await updateJobStage(id, stage);
-  revalidateAfterStageUpdated(id);
-  return { ok: true };
-}
-
-export async function updateApplicationDetails(
-  id: string,
-  input: { channel: unknown; resumeFile: unknown; postedDate: unknown }
-): Promise<WriteActionResult> {
-  const blocked = await getWriteBlock();
-  if (blocked) {
-    return { ok: false, error: blocked.message };
-  }
-
-  if (input.postedDate && !normalizePostedDate(input.postedDate)) {
-    return { ok: false, error: "Posting date must be a real date (YYYY-MM-DD)." };
-  }
-
-  await updateJobApplicationDetails(id, {
-    channel: normalizeApplicationChannel(input.channel),
-    resumeFile: normalizeResumeFile(input.resumeFile),
-    postedDate: normalizePostedDate(input.postedDate)
-  });
   revalidateAfterStageUpdated(id);
   return { ok: true };
 }

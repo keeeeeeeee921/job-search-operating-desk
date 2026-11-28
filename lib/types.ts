@@ -198,27 +198,11 @@ export interface InterviewedCompany {
   stage: JobStage;
 }
 
-/** One group in a search-log breakdown: how many applied, how many got a response past rejection. */
-export interface SearchLogBreakdownRow {
-  key: string;
-  label: string;
-  applied: number;
-  /** Reached Screening / OA or further. */
-  screened: number;
-}
-
-export interface SearchLogBreakdowns {
-  byChannel: SearchLogBreakdownRow[];
-  byResume: SearchLogBreakdownRow[];
-  byDaysToApply: SearchLogBreakdownRow[];
-}
-
 export interface SearchLogCycleAnalytics {
   label: string;
   total: number;
   buckets: SearchLogStageBucket[];
   interviewedCompanies: InterviewedCompany[];
-  breakdowns?: SearchLogBreakdowns;
 }
 
 export interface SearchLogAnalytics {
