@@ -424,11 +424,15 @@ test("pasting several links saves each one in turn", async ({ page, baseURL }) =
   await expect(page.getByTestId("link-batch-progress")).toHaveText("Link 2 of 2");
   const finished = page.getByText("Finished 2 links").first();
   const saveAnyway = page.getByRole("button", { name: "Save anyway" });
-  await expect(finished.or(saveAnyway)).toBeVisible();
-  if (await saveAnyway.isVisible()) {
-    await saveAnyway.click();
-  }
-  await expect(finished).toBeVisible();
+  // The cancelled warning can still be fading out at this point, so a
+  // visible "Save anyway" may belong to it; retry until the batch finishes.
+  await expect(async () => {
+    if (await finished.isVisible()) {
+      return;
+    }
+    await saveAnyway.click({ timeout: 1_000 });
+    await expect(finished).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await page.goto("/active?q=ZURU");
   await expect(page.getByRole("link", { name: "Business Analyst", exact: true }).first()).toBeVisible();
 });
