@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { updateActiveJobStage } from "@/app/actions";
+import { updateActiveJobStage, updateApplicationDetails } from "@/app/actions";
 import { AppShell } from "@/components/app-shell";
 import { JobDetailPanel } from "@/components/job-detail-panel";
 import { Surface } from "@/components/ui/surface";
@@ -62,6 +62,20 @@ export function ActiveDetailPageClient({
 
             setCurrentRecord({ ...currentRecord, comments });
             pushToast("Comments saved", "success");
+          }}
+          onSaveDetails={async (values) => {
+            try {
+              const result = await updateApplicationDetails(currentRecord.id, values);
+              if (!result.ok) {
+                pushToast(result.error, "error");
+                return;
+              }
+
+              setCurrentRecord({ ...currentRecord, ...values });
+              pushToast("Details saved", "success");
+            } catch {
+              pushToast("Couldn't save details", "error");
+            }
           }}
           onSaveStage={async (stage: JobStage) => {
             if (stage === currentRecord.stage) {

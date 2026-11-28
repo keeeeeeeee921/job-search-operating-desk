@@ -32,6 +32,13 @@ export type JobStage =
 export type ValidationIssueType = "missing" | "suspicious";
 export type FieldOrigin = "confirmed" | "derived" | "manual" | "missing";
 export type GoalKey = "apply" | "connect" | "follow";
+/** Where a posting was found; distinct from sourceType (the link's host). */
+export type ApplicationChannel =
+  | "jobright"
+  | "company_site"
+  | "linkedin"
+  | "referral"
+  | "other";
 
 export interface JobRecord {
   id: string;
@@ -49,6 +56,12 @@ export interface JobRecord {
   sourceType: SourceType;
   sourceConfidence: SourceConfidence;
   extractionStatus: ExtractionStatus;
+  /** Where the posting was found; null or missing when not recorded. */
+  channel?: ApplicationChannel | null;
+  /** Tailored resume file sent; "" or missing means the generic resume. */
+  resumeFile?: string;
+  /** The posting's real publish date (YYYY-MM-DD) from the employer's site. */
+  postedDate?: string | null;
 }
 
 export interface JobListItem {
@@ -185,11 +198,27 @@ export interface InterviewedCompany {
   stage: JobStage;
 }
 
+/** One group in a search-log breakdown: how many applied, how many got a response past rejection. */
+export interface SearchLogBreakdownRow {
+  key: string;
+  label: string;
+  applied: number;
+  /** Reached Screening / OA or further. */
+  screened: number;
+}
+
+export interface SearchLogBreakdowns {
+  byChannel: SearchLogBreakdownRow[];
+  byResume: SearchLogBreakdownRow[];
+  byDaysToApply: SearchLogBreakdownRow[];
+}
+
 export interface SearchLogCycleAnalytics {
   label: string;
   total: number;
   buckets: SearchLogStageBucket[];
   interviewedCompanies: InterviewedCompany[];
+  breakdowns?: SearchLogBreakdowns;
 }
 
 export interface SearchLogAnalytics {

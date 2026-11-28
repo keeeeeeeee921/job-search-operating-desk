@@ -418,11 +418,17 @@ test("pasting several links saves each one in turn", async ({ page, baseURL }) =
   await expect(page.getByTestId("link-batch-progress")).toHaveText("Link 1 of 2 · 1 waiting");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
-  // The ZURU link looks like the seeded ZURU Toys Business Analyst, so it
-  // stops on the duplicate warning too; saving it anyway ends the batch.
+  // The ZURU link may or may not be flagged as a duplicate of the seeded
+  // ZURU Toys Business Analyst, depending on which earlier tests ran; if it
+  // is, saving it anyway ends the batch.
   await expect(page.getByTestId("link-batch-progress")).toHaveText("Link 2 of 2");
-  await page.getByRole("button", { name: "Save anyway" }).click();
-  await expect(page.getByText("Finished 2 links").first()).toBeVisible();
+  const finished = page.getByText("Finished 2 links").first();
+  const saveAnyway = page.getByRole("button", { name: "Save anyway" });
+  await expect(finished.or(saveAnyway)).toBeVisible();
+  if (await saveAnyway.isVisible()) {
+    await saveAnyway.click();
+  }
+  await expect(finished).toBeVisible();
   await page.goto("/active?q=ZURU");
   await expect(page.getByRole("link", { name: "Business Analyst", exact: true }).first()).toBeVisible();
 });
@@ -463,4 +469,32 @@ test("Email Match batch lists candidates per email and archives the ticked ones"
   await expect(batch.getByText("No Active match.")).toBeVisible();
   await page.getByRole("button", { name: "Archive 1 selected to Rejected" }).click();
   await expect(page.getByText("Moved 1 to Rejected").first()).toBeVisible();
+});
+
+test("application details save on the detail page and feed the Search Log breakdown", async ({
+  page
+}) => {
+  await page.goto("/active?cycle=older");
+  await page.getByRole("link", { name: "Business Analyst", exact: true }).click();
+
+  const details = page.getByTestId("application-details");
+  await details.getByLabel("Found on").selectOption("company_site");
+  await details.getByLabel("Tailored resume file").fill("Ke_Shi_Resume_Test_BA_1.pdf");
+  await details.getByLabel("Posting published on").fill("2026-01-05");
+  await details.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByText("Details saved").first()).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByTestId("application-details").getByLabel("Found on")).toHaveValue(
+    "company_site"
+  );
+  await expect(
+    page.getByTestId("application-details").getByLabel("Tailored resume file")
+  ).toHaveValue("Ke_Shi_Resume_Test_BA_1.pdf");
+
+  await page.goto("/search-log");
+  const breakdown = page.getByTestId("search-log-breakdowns-search-01");
+  await breakdown.getByText("Breakdown by channel, resume and days to apply").click();
+  await expect(breakdown.getByRole("rowheader", { name: "Company site" })).toBeVisible();
+  await expect(breakdown.getByRole("rowheader", { name: "Tailored resume", exact: true })).toBeVisible();
 });
