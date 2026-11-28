@@ -1,11 +1,12 @@
 import type { DuplicateCandidate, JobDraft, JobRecord } from "@/lib/types";
+import { isSameCompany } from "@/lib/company-identity";
 import { normalizeText, tokenOverlapScore } from "@/lib/utils";
 
 function scoreDuplicate(draft: JobDraft, record: JobRecord) {
   let score = 0;
   const reasons: string[] = [];
 
-  if (normalizeText(draft.company) === normalizeText(record.company)) {
+  if (isSameCompany(draft.company, record.company)) {
     score += 0.45;
     reasons.push("Same company");
   }

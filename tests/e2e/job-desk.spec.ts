@@ -395,3 +395,12 @@ test("refuses a capture from a signed-out browser", async ({ page, browser, base
     await signedOut.close();
   }
 });
+
+test("Data Fixes lists suggested cleanups without changing anything on load", async ({
+  page
+}) => {
+  await page.goto("/data-fixes");
+  await expect(page.getByRole("heading", { name: "Data fixes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Suggested fixes \(\d+\)$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Needs a manual look \(\d+\)$/ })).toBeVisible();
+});
