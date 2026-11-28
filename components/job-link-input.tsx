@@ -36,7 +36,7 @@ export function JobLinkInput({
               onSubmit();
             }
           }}
-          placeholder="Paste a job link and press Enter"
+          placeholder="Paste a job link (or several) and press Enter"
           value={value}
         />
         </div>

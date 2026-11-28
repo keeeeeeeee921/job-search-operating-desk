@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { splitJobLinks } from "@/lib/batch-input";
 import {
   createJobFromLink,
   createJobFromText,
@@ -65,11 +66,18 @@ export function HomeWorkspace({
   const [duplicateCandidates, setDuplicateCandidates] = useState<
     DuplicateCandidate[]
   >([]);
+  // Several links pasted at once are reviewed one after another: each one
+  // that needs review or looks like a duplicate stops the queue until it is
+  // saved or skipped.
+  const linkQueueRef = useRef<string[]>([]);
+  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
+  const processNextLinkRef = useRef<() => void>(() => {});
 
   const handleServerResult = (result: CreateJobResult) => {
     if (result.status === "blocked") {
       pushToast(result.message, "error");
       setProcessingStatus(null);
+      processNextLinkRef.current();
       return;
     }
 
@@ -99,6 +107,7 @@ export function HomeWorkspace({
     setDuplicateDraft(null);
     setDuplicateCandidates([]);
     router.refresh();
+    processNextLinkRef.current();
   };
 
   async function showProcessingStages(stages: string[], delayMs = 120) {
@@ -200,6 +209,15 @@ export function HomeWorkspace({
     }
 
     if (inputMode === "link") {
+      const links = splitJobLinks(linkValue);
+      if (links.length > 1) {
+        linkQueueRef.current = links;
+        setBatch({ done: 0, total: links.length });
+        setLinkValue("");
+        processNextLinkRef.current();
+        return;
+      }
+
       await showProcessingStages([
         "Processing...",
         "Detecting source...",
@@ -217,6 +235,25 @@ export function HomeWorkspace({
       "Checking duplicates..."
     ]);
     handleServerResult(await createJobFromText(textValue));
+  };
+
+  processNextLinkRef.current = () => {
+    const next = linkQueueRef.current.shift();
+    if (!next) {
+      if (batch) {
+        pushToast(`Finished ${batch.total} links`, "success");
+      }
+      setBatch(null);
+      return;
+    }
+
+    setBatch((current) =>
+      current ? { ...current, done: current.total - linkQueueRef.current.length - 1 } : current
+    );
+    void (async () => {
+      setProcessingStatus(`Reading link ${next}`);
+      handleServerResult(await createJobFromLink(next));
+    })();
   };
 
   return (
@@ -289,6 +326,14 @@ export function HomeWorkspace({
                 <CaptureBookmarklet disabled={demoMode} />
               )}
               <ProcessingStatus status={processingStatus} />
+              {batch ? (
+                <p className="mt-2 text-sm text-muted-foreground" data-testid="link-batch-progress" role="status">
+                  Link {Math.min(batch.done + 1, batch.total)} of {batch.total}
+                  {linkQueueRef.current.length > 0
+                    ? ` · ${linkQueueRef.current.length} waiting`
+                    : ""}
+                </p>
+              ) : null}
             </div>
           </Surface>
           <RecentItemsList records={recentItems} />
@@ -303,10 +348,12 @@ export function HomeWorkspace({
         onCancel={() => {
           setReviewDraft(null);
           setProcessingStatus(null);
+          processNextLinkRef.current();
         }}
         onOpenChange={(open) => {
           if (!open) {
             setReviewDraft(null);
+            processNextLinkRef.current();
           }
         }}
         onSave={(draft) => {
@@ -320,6 +367,7 @@ export function HomeWorkspace({
         onCancel={() => {
           setDuplicateDraft(null);
           setDuplicateCandidates([]);
+          processNextLinkRef.current();
         }}
         onContinue={() => {
           if (duplicateDraft) {
@@ -330,6 +378,7 @@ export function HomeWorkspace({
           if (!open) {
             setDuplicateDraft(null);
             setDuplicateCandidates([]);
+            processNextLinkRef.current();
           }
         }}
         open={duplicateCandidates.length > 0}
