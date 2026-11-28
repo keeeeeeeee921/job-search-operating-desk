@@ -4,8 +4,19 @@ import {
   sortSearchCyclesByStart,
   type SearchCycleBoundary
 } from "@/lib/search-cycle";
+import {
+  applicationChannelLabels,
+  applicationChannels,
+  daysToApply,
+  daysToApplyBucket,
+  daysToApplyLabels,
+  normalizeApplicationChannel,
+  type DaysToApplyBucket
+} from "@/lib/application-details";
 import type {
   InterviewedCompany,
+  SearchLogBreakdownRow,
+  SearchLogBreakdowns,
   JobPool,
   JobStage,
   SearchLogAnalytics,
@@ -18,7 +29,69 @@ export type SearchLogAnalyticsRow = {
   stage: JobStage;
   searchCycleLabel: string | null;
   company: string;
+  channel?: string | null;
+  resumeFile?: string;
+  postedDate?: string | null;
 };
+
+function reachedScreening(stage: JobStage) {
+  return stage !== "no_response" && stage !== "rejected";
+}
+
+function tally(
+  rows: ReadonlyArray<SearchLogAnalyticsRow>,
+  groupOf: (row: SearchLogAnalyticsRow) => string,
+  order: ReadonlyArray<{ key: string; label: string }>
+): SearchLogBreakdownRow[] {
+  const counts = new Map(order.map((entry) => [entry.key, { applied: 0, screened: 0 }]));
+
+  for (const row of rows) {
+    const entry = counts.get(groupOf(row));
+    if (!entry) {
+      continue;
+    }
+
+    entry.applied += 1;
+    if (reachedScreening(row.stage)) {
+      entry.screened += 1;
+    }
+  }
+
+  return order
+    .map((entry) => ({ ...entry, ...(counts.get(entry.key) ?? { applied: 0, screened: 0 }) }))
+    .filter((entry) => entry.applied > 0);
+}
+
+const DAYS_ORDER: DaysToApplyBucket[] = ["same_day", "1_2", "3_7", "8_plus", "unknown"];
+
+/**
+ * Applied and screened counts for one cycle, grouped by where the posting was
+ * found, whether a tailored resume went out, and days from posting to
+ * applying. Groups with no applications are left out.
+ */
+export function buildSearchLogBreakdowns(
+  rows: ReadonlyArray<SearchLogAnalyticsRow>
+): SearchLogBreakdowns {
+  return {
+    byChannel: tally(
+      rows,
+      (row) => normalizeApplicationChannel(row.channel) ?? "unset",
+      [
+        ...applicationChannels.map((key) => ({ key, label: applicationChannelLabels[key] })),
+        { key: "unset", label: "Not recorded" }
+      ]
+    ),
+    byResume: tally(rows, (row) => ((row.resumeFile ?? "").trim() ? "tailored" : "generic"), [
+      { key: "tailored", label: "Tailored resume" },
+      { key: "generic", label: "No tailored resume recorded" }
+    ]),
+    byDaysToApply: tally(
+      rows,
+      (row) => daysToApplyBucket(daysToApply({ postedDate: row.postedDate, timestamp: row.timestamp })),
+      DAYS_ORDER.map((key) => ({ key, label: daysToApplyLabels[key] }))
+    )
+  };
+}
 
 const stageRank = new Map(jobStageOrder.map((stage, index) => [stage, index]));
 
@@ -143,6 +216,7 @@ export function buildSearchLogAnalyticsFromRows(
       label,
       total,
       interviewedCompanies: buildInterviewedCompanies(rowsByLabel.get(label) ?? []),
+      breakdowns: buildSearchLogBreakdowns(rowsByLabel.get(label) ?? []),
       buckets: Array.from(bucketMap.values())
         .filter((bucket) => bucket.searchCycleLabel === label)
         .sort((left, right) => {

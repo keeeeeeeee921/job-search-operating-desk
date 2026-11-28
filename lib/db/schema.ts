@@ -32,7 +32,14 @@ export const jobsTable = pgTable(
     applyCountedDateKey: varchar("apply_counted_date_key", { length: 32 }),
     sourceType: varchar("source_type", { length: 32 }).notNull(),
     sourceConfidence: varchar("source_confidence", { length: 16 }).notNull(),
-    extractionStatus: varchar("extraction_status", { length: 32 }).notNull()
+    extractionStatus: varchar("extraction_status", { length: 32 }).notNull(),
+    // Where the posting was found (jobright, company_site, linkedin, referral,
+    // other); null when not recorded.
+    channel: varchar("channel", { length: 32 }),
+    // File name of the tailored resume sent; empty means the generic one.
+    resumeFile: text("resume_file").notNull().default(""),
+    // The posting's real publish date from the employer's site.
+    postedDate: date("posted_date", { mode: "string" })
   },
   (table) => ({
     jobsPoolTimestampIdx: index("jobs_pool_timestamp_idx").on(

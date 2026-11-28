@@ -404,3 +404,31 @@ test("Data Fixes lists suggested cleanups without changing anything on load", as
   await expect(page.getByRole("heading", { name: /^Suggested fixes \(\d+\)$/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Needs a manual look \(\d+\)$/ })).toBeVisible();
 });
+
+test("application details save on the detail page and feed the Search Log breakdown", async ({
+  page
+}) => {
+  await page.goto("/active?cycle=older");
+  await page.getByRole("link", { name: "Business Analyst", exact: true }).click();
+
+  const details = page.getByTestId("application-details");
+  await details.getByLabel("Found on").selectOption("company_site");
+  await details.getByLabel("Tailored resume file").fill("Ke_Shi_Resume_Test_BA_1.pdf");
+  await details.getByLabel("Posting published on").fill("2026-01-05");
+  await details.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByText("Details saved").first()).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByTestId("application-details").getByLabel("Found on")).toHaveValue(
+    "company_site"
+  );
+  await expect(
+    page.getByTestId("application-details").getByLabel("Tailored resume file")
+  ).toHaveValue("Ke_Shi_Resume_Test_BA_1.pdf");
+
+  await page.goto("/search-log");
+  const breakdown = page.getByTestId("search-log-breakdowns-search-01");
+  await breakdown.getByText("Breakdown by channel, resume and days to apply").click();
+  await expect(breakdown.getByRole("rowheader", { name: "Company site" })).toBeVisible();
+  await expect(breakdown.getByRole("rowheader", { name: "Tailored resume", exact: true })).toBeVisible();
+});

@@ -9,5 +9,6 @@ export {
   matchEmailAgainstActiveRecords,
   updateComments,
   updateDailyGoalState,
+  updateJobApplicationDetails,
   updateJobStage
 } from "@/lib/db/repository";

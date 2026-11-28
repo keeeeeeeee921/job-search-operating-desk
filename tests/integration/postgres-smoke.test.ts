@@ -12,7 +12,9 @@ import {
   searchAllRecords,
   searchJobsPage,
   updateJobIdentityFields,
+  getActiveJobById,
   updateComments,
+  updateJobApplicationDetails,
   updateDailyGoalState
 } from "@/lib/db/repository";
 import type { JobRecord } from "@/lib/types";
@@ -21,6 +23,7 @@ import { getEasternDateKey } from "@/lib/utils";
 const postgresEnabled = Boolean(process.env.DATABASE_URL);
 const smokeId = "postgres-smoke-job";
 const triggerSmokeId = "postgres-smoke-trigger-job";
+const detailsSmokeId = "postgres-smoke-details-job";
 const duplicateSmokeIds = [
   "postgres-smoke-dup-rejected",
   "postgres-smoke-dup-noise-1",
@@ -258,5 +261,42 @@ describe.skipIf(!postgresEnabled)("postgres smoke", () => {
     expect(stored?.location).toBe("Bentonville, AR");
     const bySearch = await searchJobsPage({ pool: "rejected", query: "bentonville, ar" });
     expect(bySearch.records.some((item) => item.id === record.id)).toBe(true);
+  });
+  it("stores application details on real Postgres", async () => {
+    const record: JobRecord = {
+      id: detailsSmokeId,
+      roleTitle: "Smoke Details Analyst",
+      company: "Smoke Details Co",
+      location: "Remote",
+      link: "https://jobright.ai/jobs/info/smoke",
+      jobDescription: "Details smoke.",
+      timestamp: new Date().toISOString(),
+      pool: "active",
+      stage: "no_response",
+      searchCycleLabel: null,
+      comments: "",
+      applyCountedDateKey: null,
+      sourceType: "company",
+      sourceConfidence: "high",
+      extractionStatus: "confirmed",
+      channel: "jobright"
+    };
+    await insertJob(record);
+    expect(await getActiveJobById(record.id)).toMatchObject({
+      channel: "jobright",
+      resumeFile: "",
+      postedDate: null
+    });
+
+    await updateJobApplicationDetails(record.id, {
+      channel: "company_site",
+      resumeFile: "Ke_Shi_Resume_Smoke.pdf",
+      postedDate: "2026-11-20"
+    });
+    expect(await getActiveJobById(record.id)).toMatchObject({
+      channel: "company_site",
+      resumeFile: "Ke_Shi_Resume_Smoke.pdf",
+      postedDate: "2026-11-20"
+    });
   });
 });
