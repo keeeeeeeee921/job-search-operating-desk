@@ -1,34 +1,30 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { closeDb } from "../lib/db/client";
-import { getAllRecords, updateJobRecord } from "../lib/db/repository";
-import { cleanJobIdentityFields } from "../lib/field-noise";
-import type { JobRecord } from "../lib/types";
+import {
+  applyStoredIdentityCleanup,
+  planStoredIdentityCleanup,
+  restoreIdentityFields,
+  type IdentityBackup
+} from "../lib/server/identity-cleanup";
 
 /**
- * Repairs scraped noise in stored company / role title / location values:
- * undecoded HTML entities ("Fp&amp;a"), posting metadata glued onto the
- * location ("San JoseEmployment Type:RegularJob Code:A107949"), aggregator
- * chrome ("Amazon.jobs · s") and flattened acronyms ("Data Analyst Ii",
- * "(usa) Senior, Data Analyst").
+ * One-time repair of scraped noise in stored company / role title / location
+ * values (Workday header text in the location, LinkedIn chrome in the
+ * company, undecoded HTML entities, flattened acronyms). New records are
+ * already cleaned when they are saved; this is for records saved earlier.
  *
- * Dry-run by default; --apply writes through updateJobRecord, which also
- * rebuilds search_text.
+ *   pnpm repair:extraction-noise                      dry run, writes nothing
+ *   pnpm repair:extraction-noise -- --apply           writes the fixes and saves
+ *                                                     the old values to .data/
+ *   pnpm repair:extraction-noise -- --restore <file>  puts the old values back
+ *
+ * Only company, role title and location change. Values that look wrong but
+ * have no safe rule stay as they are and are listed on /data-fixes.
  */
 
-type ScriptMode = "dry-run" | "apply";
-
-type FieldChange = {
-  field: "company" | "roleTitle" | "location";
-  before: string;
-  after: string;
-};
-
-type RecordUpdate = {
-  record: JobRecord;
-  changes: FieldChange[];
-};
+type ScriptMode = "dry-run" | "apply" | "restore";
 
 function loadEnvFile(filePath: string) {
   if (!existsSync(filePath)) {
@@ -61,80 +57,69 @@ function loadEnvFile(filePath: string) {
 
 function parseArgs(argv: string[]) {
   let mode: ScriptMode = "dry-run";
+  let restoreFile = "";
 
-  for (const value of argv) {
+  for (let index = 0; index < argv.length; index += 1) {
+    const value = argv[index];
     if (value === "--apply") {
       mode = "apply";
     } else if (value === "--dry-run") {
       mode = "dry-run";
+    } else if (value === "--restore") {
+      mode = "restore";
+      restoreFile = argv[index + 1] ?? "";
+      index += 1;
     }
   }
 
-  return { mode };
+  return { mode, restoreFile };
 }
 
-export function planRecordUpdate(record: JobRecord): RecordUpdate | null {
-  const cleaned = cleanJobIdentityFields({
-    company: record.company,
-    roleTitle: record.roleTitle,
-    location: record.location
-  });
-
-  const changes: FieldChange[] = [];
-  for (const field of ["company", "roleTitle", "location"] as const) {
-    const before = record[field];
-    const after = cleaned[field];
-    if (before === after) {
-      continue;
-    }
-
-    // Never blank out a company or title; an emptied location is reported
-    // explicitly below because only aggregator chrome produces it.
-    if (!after && field !== "location") {
-      continue;
-    }
-
-    changes.push({ field, before, after });
+async function restore(file: string) {
+  if (!file || !existsSync(file)) {
+    throw new Error(`Backup file not found: ${file || "(none given)"}`);
   }
 
-  return changes.length > 0 ? { record, changes } : null;
+  const backup = JSON.parse(readFileSync(file, "utf8")) as IdentityBackup;
+  const { restored, missing } = await restoreIdentityFields(backup);
+  console.log(`Restored ${restored} record(s) from ${file}.`);
+  if (missing > 0) {
+    console.log(`${missing} record(s) in the backup no longer exist and were skipped.`);
+  }
 }
 
 async function main() {
   loadEnvFile(path.join(process.cwd(), ".env.local"));
-  const { mode } = parseArgs(process.argv.slice(2));
-  const records = await getAllRecords();
-
-  const updates = records
-    .map(planRecordUpdate)
-    .filter((update): update is RecordUpdate => Boolean(update));
-
-  const changesByField = { company: 0, roleTitle: 0, location: 0 };
-  let emptiedLocations = 0;
-  for (const update of updates) {
-    for (const change of update.changes) {
-      changesByField[change.field] += 1;
-      if (change.field === "location" && !change.after) {
-        emptiedLocations += 1;
-      }
-    }
-  }
+  const { mode, restoreFile } = parseArgs(process.argv.slice(2));
 
   console.log(`Extraction noise repair (${mode.toUpperCase()})`);
   console.log(`Target: ${process.env.DATABASE_URL ? "Postgres (DATABASE_URL)" : "local store"}`);
-  console.log(`Scanned records: ${records.length}`);
-  console.log(`Records to update: ${updates.length}`);
-  console.log(
-    `  company: ${changesByField.company} | roleTitle: ${changesByField.roleTitle} | location: ${changesByField.location} (emptied: ${emptiedLocations})`
+
+  if (mode === "restore") {
+    await restore(restoreFile);
+    await closeDb().catch(() => undefined);
+    return;
+  }
+
+  const plan = await planStoredIdentityCleanup();
+  const emptiedLocations = plan.fixes.reduce(
+    (count, fix) =>
+      count + fix.changes.filter((change) => change.field === "location" && !change.after).length,
+    0
   );
 
+  console.log(`Scanned records: ${plan.scanned}`);
+  console.log(`Records to update: ${plan.fixes.length}`);
+  console.log(
+    `  company: ${plan.changesByField.company} | roleTitle: ${plan.changesByField.roleTitle} | location: ${plan.changesByField.location} (emptied: ${emptiedLocations})`
+  );
+  console.log(`Left alone, needs a manual look on /data-fixes: ${plan.manualChecks.length}`);
+
   console.log("Sample (first 20):");
-  for (const update of updates.slice(0, 20)) {
-    console.log(`  ${update.record.id} | ${update.record.pool}`);
-    for (const change of update.changes) {
-      console.log(
-        `    ${change.field}: "${change.before}" -> "${change.after || "(empty)"}"`
-      );
+  for (const fix of plan.fixes.slice(0, 20)) {
+    console.log(`  ${fix.record.id} | ${fix.record.pool}`);
+    for (const change of fix.changes) {
+      console.log(`    ${change.field}: "${change.before}" -> "${change.after || "(empty)"}"`);
     }
   }
 
@@ -144,15 +129,39 @@ async function main() {
     return;
   }
 
-  for (const update of updates) {
-    const next: JobRecord = { ...update.record };
-    for (const change of update.changes) {
-      next[change.field] = change.after;
-    }
-    await updateJobRecord(next);
-  }
+  const backupDir = path.join(process.cwd(), ".data", "repair-backups");
+  mkdirSync(backupDir, { recursive: true });
+  const backupFile = path.join(
+    backupDir,
+    `identity-${new Date().toISOString().replace(/[:.]/g, "-")}.json`
+  );
+  // Written before any record changes, then rewritten with what was applied,
+  // so an interrupted run still leaves the old values on disk.
+  writeFileSync(
+    backupFile,
+    JSON.stringify(
+      {
+        createdAt: new Date().toISOString(),
+        entries: plan.fixes.map(({ record }) => ({
+          id: record.id,
+          company: record.company,
+          roleTitle: record.roleTitle,
+          location: record.location
+        }))
+      } satisfies IdentityBackup,
+      null,
+      2
+    )
+  );
 
-  console.log(`Applied ${updates.length} record update(s).`);
+  const backup = await applyStoredIdentityCleanup(plan);
+  writeFileSync(backupFile, JSON.stringify(backup, null, 2));
+
+  console.log(`Applied ${backup.entries.length} record update(s).`);
+  console.log(`Old values saved to ${path.relative(process.cwd(), backupFile)}`);
+  console.log(
+    `To undo: pnpm repair:extraction-noise -- --restore ${path.relative(process.cwd(), backupFile)}`
+  );
   await closeDb().catch(() => undefined);
 }
 

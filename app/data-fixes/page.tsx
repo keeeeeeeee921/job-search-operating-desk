@@ -35,9 +35,11 @@ export default async function DataFixesPage({
         <div className="space-y-2 px-1">
           <h1 className="text-4xl font-semibold tracking-tight text-foreground">Data fixes</h1>
           <p className="text-sm text-muted-foreground">
-            Scraping noise found in saved records ({plan.scanned} scanned). Nothing changes
-            until you tick records and apply. Company {plan.changesByField.company} · Role{" "}
-            {plan.changesByField.roleTitle} · Location {plan.changesByField.location}.
+            Maintenance page, not in the main navigation. New records are cleaned when they
+            are saved; this lists noise left in older records ({plan.scanned} scanned). The
+            one-time bulk cleanup is <code>pnpm repair:extraction-noise</code>. Company{" "}
+            {plan.changesByField.company} · Role {plan.changesByField.roleTitle} · Location{" "}
+            {plan.changesByField.location}.
           </p>
           {applied ? (
             <p className="text-sm font-medium text-accent" role="status">

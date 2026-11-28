@@ -40,9 +40,13 @@ pnpm repair:extraction-noise
 pnpm repair:extraction-noise -- --apply
 ```
 
-3. Fix whatever remains by hand on the record.
+   `--apply` saves the old values to `.data/repair-backups/` first and prints
+   the command to undo it (`pnpm repair:extraction-noise -- --restore <file>`).
+   Only company, role title and location change, in Active and Rejected alike.
+   New records are cleaned when saved, so this is a one-time job for older ones.
 
-Rule: data repair is always `Active`-only. Rejected records are not modified.
+3. Fix whatever remains by hand on the record (listed on `/data-fixes`, which is
+   not in the main navigation).
 
 ## Release Safety Gate
 
