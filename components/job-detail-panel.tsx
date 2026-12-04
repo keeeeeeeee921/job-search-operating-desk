@@ -45,6 +45,9 @@ export function JobDetailPanel({
   // seconds. No browser confirm dialog, so browser automation is never stuck.
   const [rejectArmed, setRejectArmed] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
+  // Delete works the same way: two clicks, no browser dialog.
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (!rejectArmed) {
@@ -53,6 +56,14 @@ export function JobDetailPanel({
     const timer = window.setTimeout(() => setRejectArmed(false), 4000);
     return () => window.clearTimeout(timer);
   }, [rejectArmed]);
+
+  useEffect(() => {
+    if (!deleteArmed) {
+      return;
+    }
+    const timer = window.setTimeout(() => setDeleteArmed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [deleteArmed]);
 
   // Only offer "Show full description" when the clamp actually hides text.
   useLayoutEffect(() => {
@@ -264,15 +275,27 @@ export function JobDetailPanel({
           </p>
         ) : null}
         <Button
-          disabled={demoMode}
-          onClick={() => {
-            if (window.confirm("Delete this record permanently? This can't be undone.")) {
-              void onDelete();
+          disabled={demoMode || isDeleting}
+          onClick={async () => {
+            if (!deleteArmed) {
+              setDeleteArmed(true);
+              return;
+            }
+            setDeleteArmed(false);
+            setIsDeleting(true);
+            try {
+              await onDelete();
+            } finally {
+              setIsDeleting(false);
             }
           }}
           tone="danger"
         >
-          Delete record
+          {isDeleting
+            ? "Deleting…"
+            : deleteArmed
+              ? "Click again to delete permanently"
+              : "Delete record"}
         </Button>
       </div>
     </div>

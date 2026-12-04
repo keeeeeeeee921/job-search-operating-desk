@@ -172,8 +172,8 @@ test("update by email archives manually", async ({ page }) => {
 test("active records can be deleted from the detail page", async ({ page }) => {
   await page.goto("/active?cycle=older");
   await page.getByRole("link", { name: "Ops Research Scientist I", exact: true }).click();
-  page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete record" }).click();
+  await page.getByRole("button", { name: "Click again to delete permanently" }).click();
   // Deleting returns to the list view the record was opened from.
   await page.waitForURL("**/active?cycle=older");
   await expect(
