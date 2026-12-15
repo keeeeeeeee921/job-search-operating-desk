@@ -3,13 +3,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ExternalLink } from "lucide-react";
-import { useDemoMode } from "@/components/demo-mode-provider";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { jobStageLabels, selectableJobStages } from "@/lib/job-stage";
 import { formatSourceTypeLabel } from "@/lib/sourceDetection";
-import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo-mode";
 import type { JobRecord, JobStage } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
@@ -34,7 +32,6 @@ export function JobDetailPanel({
   onSaveComments: (comments: string) => Promise<void>;
   onSaveStage: (stage: JobStage) => Promise<void>;
 }) {
-  const demoMode = useDemoMode();
   const [comments, setComments] = useState(record.comments);
   const [stage, setStage] = useState(record.stage);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -80,10 +77,6 @@ export function JobDetailPanel({
   }, [record.comments, record.stage]);
 
   useEffect(() => {
-    if (demoMode) {
-      return;
-    }
-
     const savedDraft = window.sessionStorage.getItem(getDraftStorageKey(record.id));
     if (!savedDraft || savedDraft === record.comments) {
       if (savedDraft === record.comments) {
@@ -95,7 +88,7 @@ export function JobDetailPanel({
     setComments(savedDraft);
     latestCommentsRef.current = savedDraft;
     void onSaveComments(savedDraft);
-  }, [demoMode, onSaveComments, record.comments, record.id]);
+  }, [onSaveComments, record.comments, record.id]);
 
   useEffect(() => {
     latestCommentsRef.current = comments;
@@ -108,10 +101,6 @@ export function JobDetailPanel({
   }, [comments, record.comments, record.id]);
 
   useEffect(() => {
-    if (demoMode) {
-      return;
-    }
-
     const handlePageHide = () => {
       const nextComments = latestCommentsRef.current;
 
@@ -129,7 +118,7 @@ export function JobDetailPanel({
     return () => {
       window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [demoMode, record.comments, record.id]);
+  }, [record.comments, record.id]);
 
   const meta = [
     record.location,
@@ -158,9 +147,7 @@ export function JobDetailPanel({
         <div className="flex shrink-0 flex-wrap items-center gap-3">
           <label className="sr-only" htmlFor="job-stage-select">Stage</label>
           <select
-            aria-describedby={demoMode ? "job-stage-demo-note" : undefined}
             className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground outline-none transition hover:bg-muted focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={demoMode}
             id="job-stage-select"
             onChange={(event) => {
               const nextStage = event.target.value as JobStage;
@@ -181,7 +168,7 @@ export function JobDetailPanel({
                 ? "inline-flex items-center justify-center rounded-full border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-300 disabled:cursor-not-allowed disabled:opacity-60"
                 : "inline-flex items-center justify-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-60"
             }
-            disabled={demoMode || isRejecting}
+            disabled={isRejecting}
             onClick={async () => {
               if (!rejectArmed) {
                 setRejectArmed(true);
@@ -195,7 +182,6 @@ export function JobDetailPanel({
                 setIsRejecting(false);
               }
             }}
-            title={demoMode ? DEMO_READ_ONLY_MESSAGE : undefined}
             type="button"
           >
             {isRejecting ? "Moving…" : rejectArmed ? "Click again to confirm" : "Mark rejected"}
@@ -213,11 +199,6 @@ export function JobDetailPanel({
           ) : null}
         </div>
       </div>
-      {demoMode ? (
-        <p className="mt-2 px-1 text-xs text-muted-foreground" id="job-stage-demo-note">
-          Stage changes are disabled in the read-only demo.
-        </p>
-      ) : null}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-start">
         <Surface className="p-5 sm:p-6">
@@ -225,9 +206,7 @@ export function JobDetailPanel({
             <label htmlFor="job-comments">Notes</label>
           </h2>
           <Textarea
-            aria-describedby={demoMode ? "job-comments-demo-note" : undefined}
             className="mt-2 min-h-48 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={demoMode}
             id="job-comments"
             onBlur={() => {
               void onSaveComments(comments);
@@ -240,14 +219,9 @@ export function JobDetailPanel({
                 nextValue
               );
             }}
-            placeholder={demoMode ? "Comments are read-only in the demo." : "Add a note..."}
+            placeholder="Add a note..."
             value={comments}
           />
-          {demoMode ? (
-            <p className="mt-2 text-xs text-muted-foreground" id="job-comments-demo-note">
-              {DEMO_READ_ONLY_MESSAGE}
-            </p>
-          ) : null}
         </Surface>
 
         <Surface className="p-5 sm:p-6">
@@ -269,13 +243,8 @@ export function JobDetailPanel({
       </div>
 
       <div className="mt-6 flex items-center justify-end gap-4 px-1">
-        {demoMode ? (
-          <p className="text-sm text-muted-foreground">
-            Deleting is disabled in the read-only demo.
-          </p>
-        ) : null}
         <Button
-          disabled={demoMode || isDeleting}
+          disabled={isDeleting}
           onClick={async () => {
             if (!deleteArmed) {
               setDeleteArmed(true);

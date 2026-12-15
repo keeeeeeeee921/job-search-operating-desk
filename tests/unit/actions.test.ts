@@ -32,40 +32,6 @@ describe("server actions", () => {
     delete process.env.JOB_DESK_ACCESS_TOKEN;
   });
 
-  it("saves a fully extracted record", async () => {
-    const { createJobFromLink } = await import("@/app/actions");
-    const result = await createJobFromLink(
-      "http://localhost:3000/mock-jobs/aurora-data-analyst"
-    );
-
-    expect(result.status).toBe("saved");
-    if (result.status === "saved") {
-      expect(result.record.company).toBe("Aurora Labs");
-    }
-  });
-
-  it("returns review for restricted linkedin links", async () => {
-    const { createJobFromLink } = await import("@/app/actions");
-    const result = await createJobFromLink(
-      "https://www.linkedin.com/jobs/view/data-science-intern-summer-2026-at-fedex-4256789012"
-    );
-
-    expect(result.status).toBe("review");
-    if (result.status === "review") {
-      expect(result.draft.roleTitle).toBe("Data Science Intern Summer 2026");
-      expect(result.draft.company).toBe("FedEx");
-    }
-  });
-
-  it("returns duplicate candidates when the record matches an existing seed", async () => {
-    const { createJobFromLink } = await import("@/app/actions");
-    const result = await createJobFromLink(
-      "http://localhost:3000/mock-jobs/ibm-canada-associate-business-analyst-duplicate"
-    );
-
-    expect(result.status).toBe("duplicate");
-  });
-
   it("saves a pasted job text record without a link", async () => {
     const { createJobFromText } = await import("@/app/actions");
     const result = await createJobFromText(`
@@ -88,9 +54,23 @@ Python
     }
   });
 
+  it("returns duplicate candidates when the same pasted text is saved twice", async () => {
+    const { createJobFromText } = await import("@/app/actions");
+    const text = `
+Senior Data Analyst
+Company: Duplicate Check Corp
+Location: Austin, TX
+Description
+Build reporting with SQL and Python for the operations team.
+    `;
+
+    expect((await createJobFromText(text)).status).toBe("saved");
+    expect((await createJobFromText(text)).status).toBe("duplicate");
+  });
+
   it("refuses writes without a matching access cookie when a token is configured", async () => {
     process.env.JOB_DESK_ACCESS_TOKEN = "unit-test-token";
-    const { createJobFromText, updateActiveJobStage, updateDailyGoal } = await import(
+    const { createJobFromText, updateActiveJobStage } = await import(
       "@/app/actions"
     );
 
@@ -99,9 +79,6 @@ Python
 
     const staged = await updateActiveJobStage("seed-active-1", "round_1");
     expect(staged).toEqual({ ok: false, error: expect.stringContaining("access token") });
-
-    const goal = await updateDailyGoal({ goal: "connect", kind: "increment" });
-    expect(goal.ok).toBe(false);
   });
 
   it("accepts writes when the access cookie matches the configured token", async () => {

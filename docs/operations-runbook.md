@@ -45,8 +45,7 @@ pnpm repair:extraction-noise -- --apply
    Only company, role title and location change, in Active and Rejected alike.
    New records are cleaned when saved, so this is a one-time job for older ones.
 
-3. Fix whatever remains by hand on the record (listed on `/data-fixes`, which is
-   not in the main navigation).
+3. Fix whatever remains by hand on the record.
 
 ## Release Safety Gate
 
@@ -108,17 +107,6 @@ this sweep once a day on its own):
 ```bash
 pnpm archive:stale-active
 pnpm archive:stale-active -- --apply
-```
-
-Backfill `stage` from comment keywords for records that predate the stage
-column. `scripts/backfill-stage-companies.json` names one cycle and the
-companies interviewed with in it; a record of that cycle whose company
-matches and that carries a human note is suggested Round 1 when no keyword
-rule hits. Manual corrections go in `scripts/backfill-stage-overrides.json`.
-
-```bash
-pnpm backfill:stage-from-comments
-pnpm backfill:stage-from-comments -- --apply
 ```
 
 The one-off repair scripts from March 2026 (`repair:search-text`,

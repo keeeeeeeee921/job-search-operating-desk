@@ -172,7 +172,6 @@ describe("stale archive sweep", () => {
   });
 
   afterEach(() => {
-    delete process.env.JOB_DESK_PUBLIC_DEMO;
     resetStaleArchiveSweepForTests();
   });
 
@@ -199,14 +198,5 @@ describe("stale archive sweep", () => {
     const rejectedIds = (await getJobsByPool("rejected")).map((record) => record.id);
     expect(rejectedIds).toContain("stale-added-later");
     expect(rejectedIds).toContain("stale-exact-365");
-  });
-
-  it("does nothing in the public demo", async () => {
-    process.env.JOB_DESK_PUBLIC_DEMO = "true";
-
-    expect(await runStaleArchiveSweepIfDue(NOW)).toEqual({ status: "skipped", reason: "demo" });
-
-    delete process.env.JOB_DESK_PUBLIC_DEMO;
-    expect(await findStaleActiveJobs(NOW)).toHaveLength(2);
   });
 });

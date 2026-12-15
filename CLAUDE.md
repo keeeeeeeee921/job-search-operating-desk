@@ -45,8 +45,6 @@ pnpm test:e2e
 - Keep a backup of old values before writing, plus a way to restore.
   `pnpm repair:extraction-noise` is the model: `--apply` saves old values to
   `.data/repair-backups/` (git-ignored) and `-- --restore <file>` undoes it.
-- Known gap: `pnpm backfill:stage-from-comments -- --apply` writes **without**
-  a backup. Add one before using it for anything larger than a single record.
 - `pnpm archive:stale-active` follows the same dry-run / `-- --apply` pattern.
 
 ## Environment variables (names only)
@@ -55,8 +53,8 @@ pnpm test:e2e
   `DATABASE_URL_UNPOOLED` (direct, used by migrations),
   `JOB_DESK_ACCESS_TOKEN` (the login token; every request is refused when it is
   missing in production).
-- Optional: `JOB_DESK_PUBLIC_DEMO`, `JOB_DESK_ENABLE_SEED`, `JOB_DESK_DB_DIR`,
-  `JOB_DESK_STRICT_MIGRATIONS`, `JOB_DESK_EXTRACT_MAX_BYTES`,
+- Optional: `JOB_DESK_ENABLE_SEED`, `JOB_DESK_DB_DIR`,
+  `JOB_DESK_STRICT_MIGRATIONS`,
   `JOB_DESK_QUERY_CACHE_TTL_MS`, `JOB_DESK_QUERY_CACHE_MAX_ENTRIES`,
   `JOB_DESK_QUERY_CACHE_RECENT_MAX_ENTRIES`,
   `JOB_DESK_QUERY_CACHE_COUNT_MAX_ENTRIES`,
@@ -87,7 +85,7 @@ pnpm test:e2e
 - Opening `/` or `/active` calls `runStaleArchiveSweepIfDue`, at most once per
   24 h per server instance: Active records with no reply for over a year move
   to Rejected.
-- Endpoints: `/api/capture`, `/api/extract`, `/api/jobs/[id]`,
+- Endpoints: `/api/jobs/[id]` (delete, plus `/archive` and `/comments`),
   `/api/records/search?q=..&q=..` (up to 60 queries per call; used for
   duplicate checks before applying).
 
@@ -113,11 +111,12 @@ the variable set to catch this before pushing.
 - Email Match (`findRoleCompanyMatches`): a role on one line followed by a
   multi-word company on the next line is split into two searches. The new
   matching has not been validated against the full Active list.
-- Batch link paste and the review modal's "Looks right" button pass e2e but
-  were never clicked in production.
-- `/data-fixes` still lists records the rules cannot decide; they are left as
-  is by decision.
-- `docs/demo-deployment.md` describes a demo site that will not be built.
+- Removed 2026-12 as unused (do not rebuild without the owner asking):
+  "Paste link" auto-extraction and batch links, the "From open page"
+  bookmarklet, the Daily check-in widget, `/data-fixes`, the public demo mode,
+  and the finished one-off import / stage-backfill / title-casing scripts.
+  Records are added only through "Paste job text". The `daily_goals` table
+  and its columns stay.
 - Not wanted (decided): detail page for Rejected rows / move back to Active,
   home page in nav.
 - Known UX gaps, not scheduled: thicker interview branch in the Search Log Sankey,

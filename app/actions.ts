@@ -8,13 +8,11 @@ import { extractJobFromText } from "@/lib/text-extractor";
 import {
   archiveJobRecord,
   deleteJobRecord,
-  getDailyGoalsState,
   getPotentialDuplicateCandidates,
   getSearchCycles,
   insertJob,
   matchEmailAgainstActiveRecords,
   updateComments,
-  updateDailyGoalState,
   updateJobStage
 } from "@/lib/server/job-actions-helpers";
 import {
@@ -22,7 +20,6 @@ import {
   revalidateAfterActiveRecordDeleted,
   revalidateAfterActiveRecordSaved,
   revalidateAfterCommentsUpdated,
-  revalidateAfterDailyGoalsUpdated,
   revalidateAfterStageUpdated
 } from "@/lib/server/revalidation";
 import { assertReadAllowed, getWriteBlock } from "@/lib/server/auth";
@@ -31,10 +28,8 @@ import {
   type SearchCycleBoundary
 } from "@/lib/search-cycle";
 import type {
-  DailyGoalsState,
   DuplicateCandidate,
   EmailMatch,
-  GoalKey,
   JobDraft,
   JobStage,
   JobRecord
@@ -89,42 +84,6 @@ export type CreateJobResult =
 export type WriteActionResult =
   | { ok: true }
   | { ok: false; error: string };
-
-export type DailyGoalActionResult =
-  | { ok: true; state: DailyGoalsState }
-  | { ok: false; error: string };
-
-export async function createJobFromLink(rawUrl: string): Promise<CreateJobResult> {
-  const blocked = await getWriteBlock();
-  if (blocked) {
-    return { status: "blocked", message: blocked.message };
-  }
-
-  const { extractJobOnServer } = await import("@/lib/server/extraction-service");
-  const extraction = await extractJobOnServer(rawUrl);
-  const draft = draftFromExtraction(extraction);
-
-  if (draft.issues.length > 0) {
-    return { status: "review", draft };
-  }
-
-  const duplicatePool = await getPotentialDuplicateCandidates({
-    company: draft.company,
-    roleTitle: draft.roleTitle,
-    link: draft.link,
-    limit: 120,
-    sinceDays: 365
-  });
-  const candidates = findDuplicateCandidates(draft, duplicatePool);
-  if (candidates.length > 0) {
-    return { status: "duplicate", draft, candidates };
-  }
-
-  const record = createRecordFromDraft(draft, await getSearchCycles());
-  await insertJob(record);
-  revalidateAfterActiveRecordSaved(record.id);
-  return { status: "saved", record };
-}
 
 export async function createJobFromText(rawText: string): Promise<CreateJobResult> {
   const blocked = await getWriteBlock();
@@ -235,21 +194,6 @@ export async function deleteJobPermanently(id: string): Promise<WriteActionResul
   await deleteJobRecord(id);
   revalidateAfterActiveRecordDeleted();
   return { ok: true };
-}
-
-export async function updateDailyGoal(input: {
-  goal: GoalKey;
-  kind: "increment" | "target";
-  value?: number;
-}): Promise<DailyGoalActionResult> {
-  const blocked = await getWriteBlock();
-  if (blocked) {
-    return { ok: false, error: blocked.message };
-  }
-
-  const next = await updateDailyGoalState(input);
-  revalidateAfterDailyGoalsUpdated();
-  return { ok: true, state: next };
 }
 
 export async function matchRejectionEmail(

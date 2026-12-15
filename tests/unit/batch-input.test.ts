@@ -2,37 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   emailPreview,
   MAX_BATCH_EMAILS,
-  splitJobLinks,
   splitMatchInputs,
   splitRejectionEmails
 } from "@/lib/batch-input";
-
-describe("splitJobLinks", () => {
-  it("returns one link for a single paste", () => {
-    expect(splitJobLinks("https://example.com/jobs/1")).toEqual([
-      "https://example.com/jobs/1"
-    ]);
-  });
-
-  it("splits on newlines and spaces, keeps order, drops repeats and non-links", () => {
-    expect(
-      splitJobLinks(
-        "https://a.com/1\n  https://b.com/2 notes https://a.com/1\nhttp://c.com/3"
-      )
-    ).toEqual(["https://a.com/1", "https://b.com/2", "http://c.com/3"]);
-  });
-
-  it("splits links that a one-line input ran together", () => {
-    expect(splitJobLinks("https://a.com/1https://b.com/2,")).toEqual([
-      "https://a.com/1",
-      "https://b.com/2"
-    ]);
-  });
-
-  it("returns nothing for plain text", () => {
-    expect(splitJobLinks("Data Analyst at Acme")).toEqual([]);
-  });
-});
 
 describe("splitRejectionEmails", () => {
   it("keeps a single email whole", () => {

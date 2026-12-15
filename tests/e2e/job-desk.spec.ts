@@ -12,37 +12,20 @@ test.beforeEach(async ({ context, baseURL }) => {
   ]);
 });
 
-test("saves a fully extracted job into Active", async ({ page, baseURL }) => {
-  await page.goto("/");
-  await expect(page.getByText("0 / 10").first()).toBeVisible();
-  await page.getByPlaceholder("Paste a job link (or several) and press Enter").fill(
-    `${baseURL}/mock-jobs/aurora-data-analyst`
-  );
-  await page.keyboard.press("Enter");
-
-  await expect(page.getByText("Saved to Active").first()).toBeVisible();
-  await expect(page.getByText("1 / 10").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Data Analyst" }).first()).toBeVisible();
-  await page.goto("/active");
-  await expect(page.getByText("Aurora Labs")).toBeVisible();
-});
-
 test("requires review when extraction is incomplete", async ({ page }) => {
   await page.goto("/");
-  await page.getByPlaceholder("Paste a job link (or several) and press Enter").fill(
-    "https://www.linkedin.com/jobs/view/123456"
-  );
+  await page
+    .getByPlaceholder("Paste job text. Enter to review, Shift+Enter for a new line.")
+    .fill("Data Analyst at Example Corp");
   await page.keyboard.press("Enter");
 
   await expect(
     page.getByRole("heading", { name: "Review before saving" })
   ).toBeVisible();
-  await expect(page.getByText("numeric job ID").first()).toBeVisible();
 });
 
 test("saves pasted job text without requiring a link", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Paste job text" }).click();
   const textarea = page.getByPlaceholder(
     "Paste job text. Enter to review, Shift+Enter for a new line."
   );
@@ -67,19 +50,30 @@ As a FedEx Intern, you will be working on projects gaining valuable, real-world 
   ).toBeVisible();
 });
 
-test("shows duplicate modal and respects cancel or continue", async ({ page, baseURL }) => {
+test("shows duplicate modal and respects cancel or continue", async ({ page }) => {
   await page.goto("/");
-  await page.getByPlaceholder("Paste a job link (or several) and press Enter").fill(
-    `${baseURL}/mock-jobs/ibm-canada-associate-business-analyst-duplicate`
+  const textarea = page.getByPlaceholder(
+    "Paste job text. Enter to review, Shift+Enter for a new line."
   );
-  await page.keyboard.press("Enter");
+  const posting = `Req ID: DC-2026-01
+Senior Data Analyst
+Company: Duplicate Check Corp
+Location:
+Austin, TX
+Description
+Build reporting with SQL and Python for the operations team.`;
 
+  await textarea.fill(posting);
+  await textarea.press("Enter");
+  await expect(page.getByText("Saved to Active").first()).toBeVisible();
+
+  await textarea.fill(posting);
+  await textarea.press("Enter");
   await expect(
     page.getByRole("heading", { name: "Possible duplicate" })
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.goto("/active?cycle=older");
-  await expect(page.getByText("IBM Canada").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Possible duplicate" })).toHaveCount(0);
 });
 
 test("Active shows the current cycle by default and keeps older cycles one click away", async ({
@@ -247,7 +241,6 @@ test("starting a new search cycle routes new records to it", async ({ page }) =>
   await expect(page.getByText("No Active records in Search 03 yet")).toBeVisible();
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Paste job text" }).click();
   await page
     .getByPlaceholder(
       "Paste job text. Enter to review, Shift+Enter for a new line."
@@ -274,187 +267,6 @@ SQL`);
 
   await page.goto("/search-log");
   await expect(page.getByRole("region", { name: "Search 03" })).toBeVisible();
-});
-
-// "From open page": the job page and the desk are different origins here
-// too (localhost vs 127.0.0.1), so this exercises the real window hand-off.
-async function readBookmarkletScript(page: import("@playwright/test").Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "From open page" }).click();
-  const link = page.getByTestId("capture-bookmarklet");
-  await expect(link).toHaveAttribute("href", /^javascript:/);
-  const href = (await link.getAttribute("href")) ?? "";
-  return decodeURIComponent(href.slice("javascript:".length));
-}
-
-function jobPageUrl(baseURL: string | undefined) {
-  const url = new URL(baseURL ?? "http://127.0.0.1:3000");
-  url.hostname = "localhost";
-  url.pathname = "/mock-jobs/aurora-data-analyst";
-  return url.toString();
-}
-
-test("captures an open job page into review and keeps notes apart from the description", async ({
-  page,
-  context,
-  baseURL
-}) => {
-  const script = await readBookmarkletScript(page);
-  expect(script).not.toContain("e2e-access-token");
-
-  const jobPage = await context.newPage();
-  await jobPage.goto(jobPageUrl(baseURL));
-
-  const capture = async () => {
-    const [desk] = await Promise.all([
-      context.waitForEvent("page"),
-      jobPage.evaluate(script)
-    ]);
-    const review = desk.getByRole("dialog", { name: "Review before saving" });
-    await expect(review).toBeVisible();
-    return { desk, review };
-  };
-
-  // Every field was read from the page, and it still stops at review.
-  const first = await capture();
-  expect(new URL(first.desk.url()).search).toBe("");
-  await expect(first.review.getByLabel("Role Title")).toHaveValue("Data Analyst");
-  await expect(first.review.getByLabel("Company")).toHaveValue("Aurora Labs");
-  await expect(first.review.getByLabel("Job Description")).toHaveValue(
-    /Analyze growth funnels, build recurring KPI reporting/
-  );
-  await expect(first.review.getByLabel("Link")).toHaveValue(/localhost.*aurora-data-analyst/);
-  await first.review
-    .getByLabel("Notes")
-    .fill("Applied 2026-11-18 with resume_v7.pdf");
-  await first.review.getByRole("button", { name: "Save to Active" }).click();
-
-  // The first test of this run already saved this posting from its link, so
-  // the existing duplicate check may step in; say yes once to get a record.
-  const duplicate = first.desk.getByRole("heading", { name: "Possible duplicate" });
-  const saved = first.desk.getByText("Saved to Active").first();
-  await expect(duplicate.or(saved).first()).toBeVisible();
-  if (await duplicate.isVisible()) {
-    await first.desk.getByRole("button", { name: "Save anyway" }).click();
-  }
-  await expect(saved).toBeVisible();
-
-  await first.desk.getByRole("link", { name: "Data Analyst" }).first().click();
-  await expect(first.desk.getByPlaceholder("Add a note...")).toHaveValue(
-    "Applied 2026-11-18 with resume_v7.pdf"
-  );
-  const description = first.desk
-    .getByRole("heading", { name: "Job description" })
-    .locator("xpath=following-sibling::div[1]");
-  await expect(description).toContainText(
-    "Analyze growth funnels, build recurring KPI reporting"
-  );
-  await expect(description).not.toContainText("Applied 2026-11-18");
-  await first.desk.close();
-
-  // Sending the same page again is caught, not saved twice.
-  const second = await capture();
-  await second.review.getByRole("button", { name: "Save to Active" }).click();
-  await expect(
-    second.desk.getByRole("heading", { name: "Possible duplicate" })
-  ).toBeVisible();
-  await second.desk.getByRole("button", { name: "Cancel" }).click();
-  await expect(second.desk.getByText("Saved to Active")).toHaveCount(0);
-});
-
-test("refuses a capture from a signed-out browser", async ({ page, browser, baseURL }) => {
-  const script = await readBookmarkletScript(page);
-
-  const signedOut = await browser.newContext();
-  try {
-    const response = await signedOut.request.post(
-      `${baseURL ?? "http://127.0.0.1:3000"}/api/capture`,
-      {
-        data: {
-          type: "job-desk-capture",
-          url: "https://example.com/jobs/1",
-          title: "Data Analyst",
-          text: "A posting body.",
-          html: ""
-        }
-      }
-    );
-    expect(response.status()).toBe(401);
-
-    // The bookmarklet itself lands on the sign-in page, with no draft shown.
-    const jobPage = await signedOut.newPage();
-    await jobPage.goto(jobPageUrl(baseURL));
-    const [desk] = await Promise.all([
-      signedOut.waitForEvent("page"),
-      jobPage.evaluate(script)
-    ]);
-    await expect(desk).toHaveURL(/\/login$/);
-    await expect(desk.getByRole("heading", { name: "Enter the access token" })).toBeVisible();
-    await expect(desk.getByRole("dialog")).toHaveCount(0);
-  } finally {
-    await signedOut.close();
-  }
-});
-
-test("Data Fixes lists suggested cleanups without changing anything on load", async ({
-  page
-}) => {
-  await page.goto("/data-fixes");
-  await expect(page.getByRole("heading", { name: "Data fixes" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Suggested fixes \(\d+\)$/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Needs a manual look \(\d+\)$/ })).toBeVisible();
-});
-
-test("pasting several links saves each one in turn", async ({ page, baseURL }) => {
-  await page.goto("/");
-  await page
-    .getByPlaceholder("Paste a job link (or several) and press Enter")
-    .fill(`${baseURL}/mock-jobs/aurora-data-analyst ${baseURL}/mock-jobs/zuru-business-analyst`);
-  await page.keyboard.press("Enter");
-
-  // Aurora Labs was saved by an earlier test, so its link stops the queue on
-  // the duplicate warning; skipping it moves on to the next link.
-  await expect(page.getByRole("heading", { name: "Possible duplicate" })).toBeVisible();
-  await expect(page.getByTestId("link-batch-progress")).toHaveText("Link 1 of 2 · 1 waiting");
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-
-  // The ZURU link may or may not be flagged as a duplicate of the seeded
-  // ZURU Toys Business Analyst, depending on which earlier tests ran; if it
-  // is, saving it anyway ends the batch.
-  await expect(page.getByTestId("link-batch-progress")).toHaveText("Link 2 of 2");
-  const finished = page.getByText("Finished 2 links").first();
-  const saveAnyway = page.getByRole("button", { name: "Save anyway" });
-  // The cancelled warning can still be fading out at this point, so a
-  // visible "Save anyway" may belong to it; retry until the batch finishes.
-  await expect(async () => {
-    if (await finished.isVisible()) {
-      return;
-    }
-    await saveAnyway.click({ timeout: 1_000 });
-    await expect(finished).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  await page.goto("/active?q=ZURU");
-  await expect(page.getByRole("link", { name: "Business Analyst", exact: true }).first()).toBeVisible();
-});
-
-test("review modal keeps its field order and confirms URL hints in one click", async ({
-  page
-}) => {
-  await page.goto("/");
-  await page
-    .getByPlaceholder("Paste a job link (or several) and press Enter")
-    .fill("https://www.linkedin.com/jobs/view/business-analyst-at-acme-robotics-4012345678");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Review before saving" })).toBeVisible();
-
-  const dialog = page.getByRole("dialog");
-  const labelsBefore = await dialog.locator("p.text-sm.font-semibold").allTextContents();
-  await expect(dialog.getByText("came from the link and should be checked")).toHaveCount(2);
-  await dialog.getByTestId("confirm-all-derived").click();
-  await expect(dialog.getByText("came from the link and should be checked")).toHaveCount(0);
-  await dialog.getByLabel("Location").fill("Remote");
-  const labelsAfter = await dialog.locator("p.text-sm.font-semibold").allTextContents();
-  expect(labelsAfter).toEqual(labelsBefore);
 });
 
 test("Email Match batch lists candidates per email and archives the ticked ones", async ({

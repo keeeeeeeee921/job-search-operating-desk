@@ -51,7 +51,6 @@ import {
   hasCompanyAliases,
   isSameCompany
 } from "@/lib/company-identity";
-import { DEMO_READ_ONLY_MESSAGE, isPublicDemoMode } from "@/lib/demo-mode";
 import { normalizeJobStage } from "@/lib/job-stage";
 import { normalizeApplicationChannel } from "@/lib/application-details";
 import {
@@ -199,19 +198,7 @@ function hasDatabaseUrl() {
 }
 
 function shouldUseLocalFallback() {
-  // The public demo always serves the seed set from the in-memory local
-  // store, even when a DATABASE_URL is present in the environment.
-  return isPublicDemoMode() || (!hasDatabaseUrl() && !process.env.VERCEL);
-}
-
-/**
- * Last line of defence for the public demo: the server actions and API
- * routes already refuse writes, but the repository must never mutate either.
- */
-function assertWritable() {
-  if (isPublicDemoMode()) {
-    throw new Error(DEMO_READ_ONLY_MESSAGE);
-  }
+  return !hasDatabaseUrl() && !process.env.VERCEL;
 }
 
 function shouldExplicitlySeedPostgres() {
@@ -838,7 +825,6 @@ export async function getSearchCycles(): Promise<SearchCycle[]> {
 }
 
 export async function createSearchCycle(input: SearchCycleInput): Promise<SearchCycle> {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -867,7 +853,6 @@ export async function updateSearchCycle(
   id: number,
   patch: SearchCyclePatch
 ): Promise<SearchCycle> {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1668,7 +1653,6 @@ async function runKeywordEmailMatch(input: string) {
 }
 
 export async function insertJob(record: JobRecord) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1687,7 +1671,6 @@ export async function insertJob(record: JobRecord) {
 }
 
 export async function insertJobsWithoutGoalEffects(records: JobRecord[]) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (records.length === 0) {
@@ -1719,7 +1702,6 @@ export async function insertJobsWithoutGoalEffects(records: JobRecord[]) {
 }
 
 export async function updateJobRecord(record: JobRecord) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1763,7 +1745,6 @@ export async function updateJobApplicationDetails(
   id: string,
   details: { channel: ApplicationChannel | null; resumeFile: string; postedDate: string | null }
 ) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1787,7 +1768,6 @@ export async function updateJobApplicationDetails(
 }
 
 export async function updateComments(id: string, comments: string) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1801,7 +1781,6 @@ export async function updateComments(id: string, comments: string) {
 }
 
 export async function updateJobStage(id: string, stage: JobStage) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1826,7 +1805,6 @@ function archivedStageSql() {
 }
 
 export async function archiveJobRecord(id: string) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1877,7 +1855,6 @@ export async function findStaleActiveJobs(now = new Date()) {
  * is rendered in America/New_York to match formatDate().
  */
 export async function archiveStaleActiveJobs(now = new Date()) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1902,7 +1879,6 @@ export async function archiveStaleActiveJobs(now = new Date()) {
 }
 
 export async function deleteJobRecord(id: string) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1960,7 +1936,6 @@ export async function updateDailyGoalState(input: {
   kind: "increment" | "target";
   value?: number;
 }) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {
@@ -1999,7 +1974,6 @@ export async function repairTodayConnectGoalBaseline(input?: {
   count?: number;
   target?: number;
 }) {
-  assertWritable();
   await ensureDatabaseReady();
 
   const countValue = Math.max(0, Math.trunc(input?.count ?? 0));
@@ -2117,7 +2091,6 @@ export async function updateJobIdentityFields(
   id: string,
   fields: { company: string; roleTitle: string; location: string }
 ) {
-  assertWritable();
   await ensureDatabaseReady();
 
   if (shouldUseLocalFallback()) {

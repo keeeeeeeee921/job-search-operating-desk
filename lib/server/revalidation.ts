@@ -26,6 +26,3 @@ export function revalidateAfterStageUpdated(recordId: string) {
   revalidatePaths(["/active", `/active/${recordId}`, "/search-log"]);
 }
 
-export function revalidateAfterDailyGoalsUpdated() {
-  revalidatePath("/");
-}

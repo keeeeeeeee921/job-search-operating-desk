@@ -281,39 +281,6 @@ function withValidation(result: ExtractionResult) {
   } satisfies ExtractionResult;
 }
 
-export async function extractJob(rawUrl: string) {
-  const normalized = normalizeUrl(rawUrl);
-  if (!normalized) {
-    return buildFallbackExtraction(rawUrl);
-  }
-
-  try {
-    const response = await fetch("/api/extract", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ url: normalized })
-    });
-
-    if (!response.ok) {
-      return buildFallbackExtraction(normalized);
-    }
-
-    const payload = (await response.json()) as ExtractionResult;
-    return withValidation({
-      ...payload,
-      normalizedUrl: payload.normalizedUrl || normalized,
-      fields: {
-        ...payload.fields,
-        link: normalized
-      }
-    });
-  } catch {
-    return buildFallbackExtraction(normalized);
-  }
-}
-
 export function mergeDraftField(
   draft: JobDraft,
   field: JobField,

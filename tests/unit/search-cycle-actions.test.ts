@@ -28,7 +28,6 @@ describe("search cycle server actions", () => {
   afterEach(() => {
     cookieJar.clear();
     delete process.env.JOB_DESK_ACCESS_TOKEN;
-    delete process.env.JOB_DESK_PUBLIC_DEMO;
   });
 
   it("saves a story and the page data reflects it", async () => {
@@ -130,7 +129,7 @@ Python
     });
   });
 
-  it("refuses without a matching access cookie and in the public demo", async () => {
+  it("refuses without a matching access cookie", async () => {
     process.env.JOB_DESK_ACCESS_TOKEN = "unit-test-token";
     const { saveSearchCycleStory, startSearchCycle } = await import(
       "@/app/search-cycle-actions"
@@ -152,11 +151,5 @@ Python
       endDate: "2026-04-02"
     });
     expect(allowed.ok).toBe(true);
-
-    process.env.JOB_DESK_PUBLIC_DEMO = "true";
-    expect(await saveSearchCycleStory(1, { startDate: "2025-09-06" })).toEqual({
-      ok: false,
-      error: expect.stringContaining("read-only")
-    });
   });
 });
