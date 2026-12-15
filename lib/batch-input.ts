@@ -1,15 +1,3 @@
-/**
- * Every http(s) URL in a pasted value, in order, without repeats. A one-line
- * input drops the line breaks of a pasted list, so links that run together
- * ("https://a/1https://b/2") are split at each "http(s)://" as well.
- */
-export function splitJobLinks(value: string) {
-  const links = (value.match(/https?:\/\/.+?(?=https?:\/\/|\s|$)/gi) ?? [])
-    .map((link) => link.replace(/[,;]+$/, ""))
-    .filter(Boolean);
-  return Array.from(new Set(links));
-}
-
 /** Most emails one batch match will read. */
 export const MAX_BATCH_EMAILS = 20;
 

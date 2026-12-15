@@ -5,7 +5,6 @@ import {
 } from "@/components/search-cycle-editor";
 import { SearchLogPage } from "@/components/search-log-page";
 import { getSearchCycles, getSearchLogAnalytics } from "@/lib/db/repository";
-import { isPublicDemoMode } from "@/lib/demo-mode";
 import { getSearchCycleDateKey } from "@/lib/search-cycle";
 import { suggestNextSearchCycleLabel } from "@/lib/search-cycle-form";
 import { isCurrentRequestAuthorized } from "@/lib/server/auth";
@@ -16,9 +15,8 @@ export default async function JobSearchLogPage() {
     getSearchCycles(),
     isCurrentRequestAuthorized()
   ]);
-  // The public demo shows the controls disabled (the client components read
-  // the demo flag); outside the demo they appear only for the token holder.
-  const showEditing = isPublicDemoMode() || authorized;
+  // Editing controls appear only for the token holder.
+  const showEditing = authorized;
 
   return (
     <AppShell currentPath="/search-log">

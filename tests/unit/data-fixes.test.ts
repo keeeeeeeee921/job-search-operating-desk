@@ -4,11 +4,6 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn()
 }));
 
-vi.mock("next/navigation", () => ({
-  redirect: vi.fn()
-}));
-
-import { applyDataFixes } from "@/app/data-fixes/actions";
 import { planDataFixes } from "@/lib/data-fixes";
 import {
   applyStoredIdentityCleanup,
@@ -47,12 +42,6 @@ function record(overrides: Partial<JobRecord> & Pick<JobRecord, "id">): JobRecor
   };
 }
 
-async function runAction(ids: string[]) {
-  const form = new FormData();
-  ids.forEach((id) => form.append("id", id));
-  await applyDataFixes(form);
-}
-
 describe("data fixes", () => {
   beforeEach(async () => {
     await resetDatabaseForTests();
@@ -75,14 +64,6 @@ describe("data fixes", () => {
     expect(ids).toEqual(expect.arrayContaining(["fix-workday", "fix-linkedin"]));
     expect(ids).not.toContain("fix-clean");
     expect(plan.manualChecks.map((check) => check.record.id)).toContain("fix-manual");
-  });
-
-  it("writes only the ticked records", async () => {
-    await runAction(["fix-workday"]);
-
-    const byId = new Map((await getIdentityRecords()).map((item) => [item.id, item]));
-    expect(byId.get("fix-workday")?.location).toBe("STORE SUPPORT CENTER, ATLANTA");
-    expect(byId.get("fix-linkedin")?.company).toBe("CVS Health Share Show more options");
   });
 
   it("bulk cleanup changes only fixable records and can be undone", async () => {

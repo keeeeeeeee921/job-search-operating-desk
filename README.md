@@ -2,20 +2,20 @@
 
 > A desktop-first personal workspace for managing job applications with calm structure and honest handling of uncertain data.
 
-[Live app](https://job-search-operating-desk.vercel.app) · private workspace, sign-in required. It holds my real applications, so the link lands on a login page; the [screenshot gallery](docs/screenshots.md) shows every screen. Set `JOB_DESK_PUBLIC_DEMO=true` to run a read-only copy on seed data, no sign-in needed ([demo deployment](docs/demo-deployment.md)).
+[Live app](https://job-search-operating-desk.vercel.app) · private workspace, sign-in required. It holds my real applications, so the link lands on a login page; the [screenshot gallery](docs/screenshots.md) shows every screen.
 
 ![Job Search Operating Desk home screen](docs/images/home-intake.png)
 
 ## At a glance
 
-- Capture a job from a link or pasted text without pretending every field was extracted
+- Capture a job from pasted text without pretending every field was extracted
 - Route incomplete or low-confidence records to manual review
-- Keep Active, follow-up notes, stages, rejection matching, and daily goals in one workflow
+- Keep Active, follow-up notes, stages and rejection matching in one workflow
 - Compare outcomes by search cycle with a drill-down funnel, and keep each search's story (goals, approach, interviewed companies) next to its numbers
 
 ## Core workflow
 
-`Job link or text → Extract → Validate → Review when uncertain → Active → Follow up → Rejected / Search Log`
+`Job text → Extract → Validate → Review when uncertain → Active → Follow up → Rejected / Search Log`
 
 ## Documentation
 

@@ -1,11 +1,10 @@
 import { archiveStaleActiveJobs } from "@/lib/db/repository";
-import { isPublicDemoMode } from "@/lib/demo-mode";
 
 export const STALE_ARCHIVE_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export type StaleArchiveSweepResult =
   | { status: "ran"; archivedCount: number }
-  | { status: "skipped"; reason: "demo" | "throttled" }
+  | { status: "skipped"; reason: "throttled" }
   | { status: "failed"; error: string };
 
 /**
@@ -28,10 +27,6 @@ export function resetStaleArchiveSweepForTests() {
 export async function runStaleArchiveSweepIfDue(
   now = new Date()
 ): Promise<StaleArchiveSweepResult> {
-  if (isPublicDemoMode()) {
-    return { status: "skipped", reason: "demo" };
-  }
-
   const nowMs = now.getTime();
   if (
     lastSweepStartedAt !== null &&

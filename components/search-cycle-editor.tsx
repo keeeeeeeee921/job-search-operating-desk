@@ -13,12 +13,10 @@ import {
   startSearchCycle,
   type SearchCycleActionResult
 } from "@/app/search-cycle-actions";
-import { useDemoMode } from "@/components/demo-mode-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo-mode";
 import { goalsToText } from "@/lib/search-cycle-form";
 import type { SearchCycle } from "@/lib/types";
 
@@ -82,7 +80,6 @@ function useCycleForm(onSaved: () => void) {
 }
 
 export function SearchCycleStoryEditor({ cycle }: { cycle: SearchCycle }) {
-  const demoMode = useDemoMode();
   const [open, setOpen] = useState(false);
   const ids = useId();
   const { pending, error, setError, submit } = useCycleForm(() => setOpen(false));
@@ -97,12 +94,10 @@ export function SearchCycleStoryEditor({ cycle }: { cycle: SearchCycle }) {
     <>
       <Button
         aria-label={`Edit ${cycle.label} story`}
-        disabled={demoMode}
         onClick={() => {
           setError(null);
           setOpen(true);
         }}
-        title={demoMode ? DEMO_READ_ONLY_MESSAGE : undefined}
         tone="secondary"
       >
         Edit
@@ -204,7 +199,6 @@ export function StartSearchCycleButton({
   suggestedLabel: string;
   todayKey: string;
 }) {
-  const demoMode = useDemoMode();
   const [open, setOpen] = useState(false);
   const ids = useId();
   const { pending, error, setError, submit } = useCycleForm(() => setOpen(false));
@@ -218,12 +212,10 @@ export function StartSearchCycleButton({
   return (
     <>
       <Button
-        disabled={demoMode}
         onClick={() => {
           setError(null);
           setOpen(true);
         }}
-        title={demoMode ? DEMO_READ_ONLY_MESSAGE : undefined}
       >
         Start a new search cycle
       </Button>

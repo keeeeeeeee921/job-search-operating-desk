@@ -8,7 +8,7 @@ Personal job tracking wastes time on repetitive, messy work. This project is a q
 
 ## Highlights
 
-- Paste a job link or copied job text
+- Paste copied job text
 - Handle LinkedIn-style input realistically
 - Review incomplete records instead of inventing fields
 - Search the current Active working set and keep Rejected records separate
@@ -16,23 +16,12 @@ Personal job tracking wastes time on repetitive, messy work. This project is a q
 - Match rejection emails back to Active jobs, one at a time or several at once (separated by a `---` line), ticking which records to archive
 - Compare application outcomes by search cycle with a drill-down funnel: every cycle drawn to scale, one click to zoom into the interviewed subset
 - Keep one story per search cycle (title, goals, approach, summary image), edited in the app
-- Track daily Apply / Connect / Follow counts
 
 ## Key workflows
-
-### Capture from a job link
-
-Paste a link and press Enter. The app detects the likely source, attempts extraction, validates required fields, checks for duplicates against both Active and Rejected (so a role that already turned you down shows up before you save it again), and only saves to Active when the record is complete enough.
-
-Several links can go in at once (spaces or one per line). They are read one after another; a link that needs review or looks like a duplicate pauses the queue until it is saved or cancelled, then the next one starts. In the review window the fields keep the order they opened in, and a field filled from URL hints alone can be confirmed with "Looks right" (or all of them at once) instead of being retyped.
 
 ### Capture from pasted job text
 
 Paste copied job text and press Enter. This is useful for LinkedIn Easy Apply, recruiter-shared descriptions, and postings where the original link is noisy or not worth storing. The `Link` field may remain empty in this flow.
-
-### Capture from an open job page
-
-Some job sites refuse to be fetched by a server (Workday answers with HTTP 429), so a pasted link yields only what the URL says. The `From open page` tab on the home page gives a bookmark to drag to the bookmarks bar. Clicking it on a posting opens the desk in a new tab and hands over the page's rendered text and address. The text is stored as shown, not summarized. When the page marks its own posting body (structured data or a description element), the saved text is cut to that body, so navigation and footer lines are left out; when that match is not clear-cut, the whole page text is kept. Selecting the posting text first limits the capture to that selection. Click the bookmark after the page has finished loading: what is not rendered yet is not captured. This flow always stops at review, even when every field was read from the page.
 
 ### Review uncertain records
 
@@ -41,10 +30,6 @@ If required fields are missing or extraction confidence is low, the app pauses f
 ### Manage the working set
 
 Active records are searchable by company or role. Each record keeps its source, search cycle, stage, job description, and follow-up notes together. Rejected applications live in a separate archive. A search on Active or Rejected also says how many matches the other lists hold (older cycles, Rejected or Active) and links to them.
-
-### Fix scraping noise in saved records
-
-`/data-fixes` (a maintenance page, not in the main navigation) scans every record for noise the extractors now remove on the way in: Workday header text in the location ("remote type Hybrid locations … time type Full time"), LinkedIn chrome in the company ("Share Show more options", "Company logo for, …"), a careers-page title read as the company ("Data Analyst in … | FedEx Careers"). Each suggested fix shows the old and new value; nothing is written until the ticked rows are applied, and the new value is planned again on the server from what is stored. Values that look wrong but cannot be fixed by rule (a company that reads like a job title, a one-word role) are listed for a manual look.
 
 ### One company, several spellings
 
@@ -64,7 +49,7 @@ A search cycle is one job search with a start date and, once it is over, an end 
 
 The Search Log shows one funnel per search cycle (Applied → Screening / OA → Round 1 → Round 2+ → Offer, with Rejected and No Response beside it). Each funnel is drawn to scale by default; clicking the Screening / OA node or the Interviewed button rescales the same chart to the people who reached an interview.
 
-Below the funnels, each cycle has a saved story: title, main goals, approach note and an optional summary image. The story is edited in place with the **Edit** button (visible with the access token; disabled in the public demo). A cycle without a story shows an empty state until one is written. The "Companies I interviewed with" list is not typed in: it is computed from the cycle's records, one line per company whose furthest stage went past No Response / Rejected, with that stage next to the name.
+Below the funnels, each cycle has a saved story: title, main goals, approach note and an optional summary image. The story is edited in place with the **Edit** button (visible with the access token). A cycle without a story shows an empty state until one is written. The "Companies I interviewed with" list is not typed in: it is computed from the cycle's records, one line per company whose furthest stage went past No Response / Rejected, with that stage next to the name.
 
 **Start a new search cycle** opens the next cycle with a label and a start date (after the previous cycle started, no later than today). From that day on, newly saved records belong to the new cycle, Active shows it by default, and the previous cycle is closed the day before.
 
@@ -75,6 +60,3 @@ Below the funnels, each cycle has a saved story: title, main goals, approach not
 - LinkedIn-style sources are handled realistically, not as fake scraping
 - Search Log analytics and the interviewed-companies list come from saved records; only the story text is written by hand
 
-## Daily goals
-
-`Apply` resets on `America/New_York` midnight boundaries. New Active records automatically increment `Apply`, while `Connect` and `Follow` are updated manually.

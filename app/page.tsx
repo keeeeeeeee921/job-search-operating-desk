@@ -1,4 +1,4 @@
-import { getDailyGoalsState, getRecentActiveJobs } from "@/lib/db/repository";
+import { getRecentActiveJobs } from "@/lib/db/repository";
 import { AppShell } from "@/components/app-shell";
 import { HomeWorkspace } from "@/components/home-workspace";
 import { runStaleArchiveSweepIfDue } from "@/lib/server/stale-archive-sweep";
@@ -6,14 +6,11 @@ import { runStaleArchiveSweepIfDue } from "@/lib/server/stale-archive-sweep";
 export default async function HomePage() {
   await runStaleArchiveSweepIfDue();
 
-  const [recentItems, dailyGoals] = await Promise.all([
-    getRecentActiveJobs(4, "current"),
-    getDailyGoalsState()
-  ]);
+  const recentItems = await getRecentActiveJobs(4, "current");
 
   return (
     <AppShell currentPath="/">
-      <HomeWorkspace initialGoals={dailyGoals} initialRecentItems={recentItems} />
+      <HomeWorkspace initialRecentItems={recentItems} />
     </AppShell>
   );
 }
