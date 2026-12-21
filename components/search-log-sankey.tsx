@@ -25,6 +25,11 @@ import { cn } from "@/lib/utils";
  * geometry to the people who reached Screening / OA and parks the Rejected /
  * No Response bands as 2px stubs along the bottom edge. The two layouts share
  * node order and x positions, so the transition is a plain tween.
+ *
+ * Every percentage on the chart is the share of the node a band comes from
+ * (Round 1 = share of Screening / OA, Offer = share of Round 2+), in both
+ * states, so a label always matches the band beside it. In focus the Applied
+ * node is only as tall as its Screening / OA band, so it reads "N of total".
  */
 
 const WIDTH = 980;
@@ -75,6 +80,23 @@ function formatCount(value: number) {
 
 function formatPercent(value: number | null) {
   return value === null ? "0%" : `${value}%`;
+}
+
+const stageAfter: Record<number, string> = {
+  2: "Screening / OA",
+  3: "Round 1",
+  4: "Round 2+"
+};
+
+/** Row label for the small-screen list, where columns are not visible. */
+function listLabel(node: SearchLogFlowNode) {
+  if (node.column > 1 && node.label === "Dropped") {
+    return `Dropped after ${stageAfter[node.column]}`;
+  }
+  if (node.column > 1 && node.label === "In progress") {
+    return `In progress at ${stageAfter[node.column]}`;
+  }
+  return node.label;
 }
 
 function stack(flow: SearchLogFlow, focus: boolean, k: number): Frame {
@@ -364,15 +386,11 @@ export function SearchLogSankey({
             .filter((node) => node.column > 0 && node.value > 0)
             .map((node) => (
               <div className="flex items-center justify-between gap-4 py-3" key={node.id}>
-                <span className="text-sm text-muted-foreground">
-                  {node.column > 1 && node.label === "Dropped"
-                    ? `Dropped after ${node.column === 2 ? "Screening / OA" : node.column === 3 ? "Round 1" : "Round 2+"}`
-                    : node.label}
-                </span>
+                <span className="text-sm text-muted-foreground">{listLabel(node)}</span>
                 <span className="text-sm font-semibold tabular-nums text-foreground">
                   {formatCount(node.value)}
                   <span className="ml-2 font-medium text-muted-foreground">
-                    {formatPercent(focused ? node.pctOfScreened : node.pctOfApplied)}
+                    {formatPercent(node.pctOfPrevious)}
                   </span>
                 </span>
               </div>
@@ -418,7 +436,7 @@ export function SearchLogSankey({
               if (!source || !target) {
                 return null;
               }
-              const share = frame.focus && !link.context ? screening : applied;
+              const share = source.value;
               return (
                 <path
                   className="transition-opacity hover:opacity-95"
@@ -430,7 +448,7 @@ export function SearchLogSankey({
                   <title>
                     {`${source.label} → ${target.label}: ${formatCount(link.value)} (${formatPercent(
                       share > 0 ? Math.round((link.value / share) * 1000) / 10 : null
-                    )} of ${frame.focus && !link.context ? "interviewed" : "applied"})`}
+                    )} of ${source.label})`}
                   </title>
                 </path>
               );
@@ -448,8 +466,8 @@ export function SearchLogSankey({
               const labelX = node.column === 0 ? x - 6 : x + NODE_WIDTH + 6;
               const blockTop =
                 position.y + Math.max(0, (Math.min(position.h, 28) - LABEL_BLOCK) / 2);
-              const useScreened = frame.focus && !node.context;
-              const percent = useScreened ? node.pctOfScreened : node.pctOfApplied;
+              // In focus the Applied bar is drawn at the interviewed scale.
+              const appliedSubset = node.id === "applied" && frame.focus;
 
               return (
                 <g key={node.id}>
@@ -496,10 +514,15 @@ export function SearchLogSankey({
                         x={labelX}
                         y={blockTop + 11}
                       >
-                        <tspan>{formatCount(node.value)}</tspan>
+                        <tspan>{formatCount(appliedSubset ? screening : node.value)}</tspan>
+                        {appliedSubset ? (
+                          <tspan dx={4} fontWeight={500} style={{ fill: mutedForeground }}>
+                            {`of ${formatCount(node.value)}`}
+                          </tspan>
+                        ) : null}
                         {node.column > 0 ? (
                           <tspan dx={6} fontWeight={500} style={{ fill: mutedForeground }}>
-                            {formatPercent(percent)}
+                            {formatPercent(node.pctOfPrevious)}
                           </tspan>
                         ) : null}
                       </text>
@@ -521,6 +544,10 @@ export function SearchLogSankey({
 
         </svg>
       </div>
+      <p className="text-xs text-muted-foreground">
+        % = share of the stage each box flows from (Round 1 of Screening / OA, Offer of Round 2+).
+        {focused ? ` Applied shows the ${formatCount(screening)} of ${formatCount(applied)} applications that reached Screening / OA.` : ""}
+      </p>
     </div>
   );
 }
