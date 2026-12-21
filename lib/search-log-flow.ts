@@ -14,8 +14,9 @@ import type {
  *
  * A record's stage is the furthest stage it reached, so a record at round_2
  * counts in Screening / OA, Round 1 and Round 2+. Rejected records flow to
- * Dropped right after their furthest column; active records stop at their
- * furthest column and produce no Dropped flow.
+ * Dropped right after their furthest column; active records flow to In
+ * progress right after their furthest column, so every node's outflow adds up
+ * to its value (Offer is the last column and has no outflow).
  */
 
 export type SearchLogFlowNodeId =
@@ -25,10 +26,13 @@ export type SearchLogFlowNodeId =
   | "no_response"
   | "round_1"
   | "dropped_1"
+  | "progress_1"
   | "round_2"
   | "dropped_2"
+  | "progress_2"
   | "offer"
-  | "dropped_3";
+  | "dropped_3"
+  | "progress_3";
 
 export type SearchLogFlowColor =
   | "screening"
@@ -52,6 +56,12 @@ export interface SearchLogFlowNode {
   pctOfApplied: number;
   /** Share of records that reached Screening / OA; null when nobody did. */
   pctOfScreened: number | null;
+  /**
+   * Share of the node this one flows from (Applied for column 1, Screening /
+   * OA for Round 1, …); null for Applied or when the source is empty. This is
+   * the percentage the chart prints, so a label always matches its band.
+   */
+  pctOfPrevious: number | null;
 }
 
 export interface SearchLogFlowLink {
@@ -68,10 +78,13 @@ export interface SearchLogFlowCounts {
   rejectedBeforeInterview: number;
   screening: number;
   droppedAtScreening: number;
+  inProgressAtScreening: number;
   round1: number;
   droppedAtRound1: number;
+  inProgressAtRound1: number;
   round2Plus: number;
   droppedAtRound2Plus: number;
+  inProgressAtRound2Plus: number;
   offer: number;
 }
 
@@ -89,10 +102,13 @@ export const searchLogFlowLabels: Record<SearchLogFlowNodeId, string> = {
   no_response: "No Response",
   round_1: "Round 1",
   dropped_1: "Dropped",
+  progress_1: "In progress",
   round_2: "Round 2+",
   dropped_2: "Dropped",
+  progress_2: "In progress",
   offer: "Offer",
-  dropped_3: "Dropped"
+  dropped_3: "Dropped",
+  progress_3: "In progress"
 };
 
 /** Furthest funnel column a stage reaches: 0 = never past Applied. */
@@ -132,10 +148,13 @@ export function countSearchLogFlow(
     rejectedBeforeInterview: 0,
     screening: 0,
     droppedAtScreening: 0,
+    inProgressAtScreening: 0,
     round1: 0,
     droppedAtRound1: 0,
+    inProgressAtRound1: 0,
     round2Plus: 0,
     droppedAtRound2Plus: 0,
+    inProgressAtRound2Plus: 0,
     offer: 0
   };
 
@@ -177,6 +196,12 @@ export function countSearchLogFlow(
       } else if (column === 3) {
         counts.droppedAtRound2Plus += n;
       }
+    } else if (column === 1) {
+      counts.inProgressAtScreening += n;
+    } else if (column === 2) {
+      counts.inProgressAtRound1 += n;
+    } else if (column === 3) {
+      counts.inProgressAtRound2Plus += n;
     }
   }
 
@@ -193,6 +218,7 @@ export function buildSearchLogFlow(
     id: SearchLogFlowNodeId,
     column: number,
     value: number,
+    previous: number | null,
     options: { context?: boolean; focusable?: boolean } = {}
   ): SearchLogFlowNode => ({
     id,
@@ -202,20 +228,24 @@ export function buildSearchLogFlow(
     context: options.context ?? false,
     focusable: options.focusable ?? false,
     pctOfApplied: percentOf(value, applied) ?? 0,
-    pctOfScreened: percentOf(value, screening)
+    pctOfScreened: percentOf(value, screening),
+    pctOfPrevious: previous === null ? null : percentOf(value, previous)
   });
 
   const nodes: SearchLogFlowNode[] = [
-    node("applied", 0, applied),
-    node("screening", 1, screening, { focusable: true }),
-    node("rejected", 1, counts.rejectedBeforeInterview, { context: true }),
-    node("no_response", 1, counts.noResponse, { context: true }),
-    node("round_1", 2, counts.round1),
-    node("dropped_1", 2, counts.droppedAtScreening),
-    node("round_2", 3, counts.round2Plus),
-    node("dropped_2", 3, counts.droppedAtRound1),
-    node("offer", 4, counts.offer),
-    node("dropped_3", 4, counts.droppedAtRound2Plus)
+    node("applied", 0, applied, null),
+    node("screening", 1, screening, applied, { focusable: true }),
+    node("rejected", 1, counts.rejectedBeforeInterview, applied, { context: true }),
+    node("no_response", 1, counts.noResponse, applied, { context: true }),
+    node("round_1", 2, counts.round1, screening),
+    node("progress_1", 2, counts.inProgressAtScreening, screening),
+    node("dropped_1", 2, counts.droppedAtScreening, screening),
+    node("round_2", 3, counts.round2Plus, counts.round1),
+    node("progress_2", 3, counts.inProgressAtRound1, counts.round1),
+    node("dropped_2", 3, counts.droppedAtRound1, counts.round1),
+    node("offer", 4, counts.offer, counts.round2Plus),
+    node("progress_3", 4, counts.inProgressAtRound2Plus, counts.round2Plus),
+    node("dropped_3", 4, counts.droppedAtRound2Plus, counts.round2Plus)
   ];
 
   const link = (
@@ -231,10 +261,13 @@ export function buildSearchLogFlow(
     link("applied", "rejected", counts.rejectedBeforeInterview, "rejected", true),
     link("applied", "no_response", counts.noResponse, "no_response", true),
     link("screening", "round_1", counts.round1, "round1"),
+    link("screening", "progress_1", counts.inProgressAtScreening, "screening"),
     link("screening", "dropped_1", counts.droppedAtScreening, "rejected"),
     link("round_1", "round_2", counts.round2Plus, "round2"),
+    link("round_1", "progress_2", counts.inProgressAtRound1, "round1"),
     link("round_1", "dropped_2", counts.droppedAtRound1, "rejected"),
     link("round_2", "offer", counts.offer, "offer"),
+    link("round_2", "progress_3", counts.inProgressAtRound2Plus, "round2"),
     link("round_2", "dropped_3", counts.droppedAtRound2Plus, "rejected")
   ];
 

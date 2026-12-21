@@ -152,9 +152,29 @@ describe("SearchLogSankey", () => {
       (title) => title.textContent
     );
 
-    expect(titles).toContain("Applied → Screening / OA: 34 (0.6% of applied)");
+    expect(titles).toContain("Applied → Screening / OA: 34 (0.6% of Applied)");
     expect(titles).toContain("Screening / OA: 34 · click to focus");
-    expect(titles).toContain("Round 2+ → Offer: 1 (0% of applied)");
+    expect(titles).toContain("Screening / OA → In progress: 1 (2.9% of Screening / OA)");
+    expect(titles).toContain("Round 2+ → Offer: 1 (25% of Round 2+)");
+  });
+
+  it("labels each node with its share of the stage it flows from, in both states", async () => {
+    const user = userEvent.setup();
+    render(<SearchLogSankey flow={search01} />);
+
+    const applied = () => labelGroup("applied") as HTMLElement;
+    expect(within(applied()).getByText("5,546")).toBeInTheDocument();
+    expect(within(labelGroup("screening") as HTMLElement).getByText("0.6%")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Interviewed 34" }));
+
+    // Applied is drawn at the interviewed scale, so it says so instead of 5,546 alone.
+    expect(within(applied()).getByText("34")).toBeInTheDocument();
+    expect(within(applied()).getByText("of 5,546")).toBeInTheDocument();
+    expect(within(labelGroup("screening") as HTMLElement).getByText("0.6%")).toBeInTheDocument();
+    expect(within(labelGroup("progress_1") as HTMLElement).getByText("2.9%")).toBeInTheDocument();
+    expect(within(labelGroup("round_2") as HTMLElement).getByText("30.8%")).toBeInTheDocument();
+    expect(within(labelGroup("offer") as HTMLElement).getByText("25%")).toBeInTheDocument();
   });
 
   it("disables Interviewed when nobody reached an interview", () => {

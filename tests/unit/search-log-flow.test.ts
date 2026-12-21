@@ -131,6 +131,38 @@ describe("buildSearchLogFlow", () => {
     expect(nodeValue(search01, "dropped_3")).toBe(3);
   });
 
+  it("sends every record out of each non-final node, active ones to In progress", () => {
+    expect(nodeValue(search01, "progress_1")).toBe(1);
+    expect(nodeValue(search01, "progress_2")).toBe(0);
+    expect(nodeValue(search01, "progress_3")).toBe(0);
+    expect(linkValue(search01, "screening", "progress_1")).toBe(1);
+
+    for (const node of search01.nodes) {
+      const outflow = search01.links
+        .filter((link) => link.source === node.id)
+        .reduce((sum, link) => sum + link.value, 0);
+      const hasOutflow = search01.links.some((link) => link.source === node.id);
+      if (hasOutflow) {
+        expect(outflow, node.id).toBe(node.value);
+      }
+    }
+  });
+
+  it("gives each node its share of the node it flows from", () => {
+    const pct = (id: SearchLogFlowNodeId) =>
+      search01.nodes.find((node) => node.id === id)?.pctOfPrevious;
+
+    expect(pct("applied")).toBeNull();
+    expect(pct("screening")).toBe(0.6);
+    expect(pct("round_1")).toBe(38.2);
+    expect(pct("dropped_1")).toBe(58.8);
+    expect(pct("progress_1")).toBe(2.9);
+    expect(pct("round_2")).toBe(30.8);
+    expect(pct("dropped_2")).toBe(69.2);
+    expect(pct("offer")).toBe(25);
+    expect(pct("dropped_3")).toBe(75);
+  });
+
   it("links each column to the next and marks the context flows", () => {
     expect(linkValue(search01, "applied", "screening")).toBe(34);
     expect(linkValue(search01, "applied", "rejected")).toBe(4091);
