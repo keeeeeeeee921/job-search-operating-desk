@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { jobStageLabels, selectableJobStages } from "@/lib/job-stage";
+import { normalizeResumeVersion, resumeVersions } from "@/lib/resume-version";
 import { formatSourceTypeLabel } from "@/lib/sourceDetection";
-import type { JobRecord, JobStage } from "@/lib/types";
+import type { JobRecord, JobStage, ResumeVersion } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 function getDraftStorageKey(id: string) {
@@ -21,6 +22,7 @@ export function JobDetailPanel({
   onDelete,
   onMarkRejected,
   onSaveComments,
+  onSaveResumeVersion,
   onSaveStage
 }: {
   record: JobRecord;
@@ -30,6 +32,7 @@ export function JobDetailPanel({
   /** Moves the record to Rejected. */
   onMarkRejected: () => Promise<void>;
   onSaveComments: (comments: string) => Promise<void>;
+  onSaveResumeVersion: (version: ResumeVersion | null) => Promise<void>;
   onSaveStage: (stage: JobStage) => Promise<void>;
 }) {
   const [comments, setComments] = useState(record.comments);
@@ -159,6 +162,22 @@ export function JobDetailPanel({
             {selectableJobStages.map((option) => (
               <option key={option} value={option}>
                 {jobStageLabels[option]}
+              </option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="job-resume-version-select">Resume version</label>
+          <select
+            className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground outline-none transition hover:bg-muted focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:cursor-not-allowed disabled:opacity-60"
+            id="job-resume-version-select"
+            onChange={(event) =>
+              void onSaveResumeVersion(normalizeResumeVersion(event.target.value))
+            }
+            value={normalizeResumeVersion(record.resumeFile) ?? ""}
+          >
+            <option value="">Resume version: not set</option>
+            {resumeVersions.map((version) => (
+              <option key={version} value={version}>
+                Resume: {version}
               </option>
             ))}
           </select>

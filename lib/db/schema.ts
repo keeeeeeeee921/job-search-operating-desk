@@ -36,7 +36,8 @@ export const jobsTable = pgTable(
     // Where the posting was found (jobright, company_site, linkedin, referral,
     // other); null when not recorded.
     channel: varchar("channel", { length: 32 }),
-    // File name of the tailored resume sent; empty means the generic one.
+    // Resume version sent (DA, DE/BI, Market, DS, Other); empty when not
+    // recorded. Older rows may hold a resume file name instead.
     resumeFile: text("resume_file").notNull().default(""),
     // The posting's real publish date from the employer's site.
     postedDate: date("posted_date", { mode: "string" })

@@ -38,10 +38,15 @@ export function JobRecordRow({
         </div>
 
         <div className="flex min-w-0 items-center gap-3 lg:contents">
-          <div>
+          <div className="flex flex-wrap gap-1.5">
             <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
               {jobStageLabels[record.stage]}
             </span>
+            {record.resumeVersion ? (
+              <span className="inline-flex whitespace-nowrap rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                Resume: {record.resumeVersion}
+              </span>
+            ) : null}
           </div>
 
           <p className="truncate text-sm text-muted-foreground">

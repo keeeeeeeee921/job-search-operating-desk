@@ -25,7 +25,7 @@ Paste copied job text and press Enter. This is useful for LinkedIn Easy Apply, r
 
 ### Review uncertain records
 
-If required fields are missing or extraction confidence is low, the app pauses for manual review instead of pretending extraction succeeded. The review dialog has an optional Notes box for application details (date applied, resume file, confirmation email); it is saved to the record's Notes, never into the job description.
+If required fields are missing or extraction confidence is low, the app pauses for manual review instead of pretending extraction succeeded. The review dialog has an optional Notes box for application details (date applied, resume file, confirmation email); it is saved to the record's Notes, never into the job description. It also has an optional Resume version (DA, DE/BI, Market, DS, Other), which can be changed on the record's page and stays visible on the Rejected list.
 
 ### Manage the working set
 
@@ -49,7 +49,9 @@ A search cycle is one job search with a start date and, once it is over, an end 
 
 The Search Log shows one funnel per search cycle (Applied → Screening / OA → Round 1 → Round 2+ → Offer, with Rejected and No Response beside it). Each funnel is drawn to scale by default; clicking the Screening / OA node or the Interviewed button rescales the same chart to the people who reached an interview.
 
-Below the funnels, each cycle has a saved story: title, main goals, approach note and an optional summary image. The story is edited in place with the **Edit** button (visible with the access token). A cycle without a story shows an empty state until one is written. The "Companies I interviewed with" list is not typed in: it is computed from the cycle's records, one line per company whose furthest stage went past No Response / Rejected, with that stage next to the name.
+Under the funnels, a small table counts applications, Screening / OA or further, and rejections per resume version. Records without a version are left out and their number is shown.
+
+Below that, each cycle has a saved story: title, main goals, approach note and an optional summary image. The story is edited in place with the **Edit** button (visible with the access token). A cycle without a story shows an empty state until one is written. The "Companies I interviewed with" list is not typed in: it is computed from the cycle's records, one line per company whose furthest stage went past No Response / Rejected, with that stage next to the name.
 
 **Start a new search cycle** opens the next cycle with a label and a start date (after the previous cycle started, no later than today). From that day on, newly saved records belong to the new cycle, Active shows it by default, and the previous cycle is closed the day before.
 

@@ -53,6 +53,7 @@ export async function GET(request: Request) {
           pool: record.pool,
           scope: record.scope,
           stage: record.stage,
+          resumeVersion: record.resumeVersion ?? null,
           roleTitle: record.roleTitle,
           company: record.company,
           location: record.location,

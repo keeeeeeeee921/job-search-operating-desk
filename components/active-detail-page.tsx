@@ -3,7 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { archiveJobToRejected, updateActiveJobStage } from "@/app/actions";
+import {
+  archiveJobToRejected,
+  updateActiveJobResumeVersion,
+  updateActiveJobStage
+} from "@/app/actions";
 import { AppShell } from "@/components/app-shell";
 import { JobDetailPanel } from "@/components/job-detail-panel";
 import { Surface } from "@/components/ui/surface";
@@ -77,8 +81,29 @@ export function ActiveDetailPageClient({
               return;
             }
 
-            setCurrentRecord({ ...currentRecord, comments });
+            setCurrentRecord((current) => current && { ...current, comments });
             pushToast("Comments saved", "success");
+          }}
+          onSaveResumeVersion={async (version) => {
+            // Show the pick right away; put the old one back if saving fails.
+            const previous = currentRecord.resumeFile;
+            const show = (resumeFile: string | undefined) =>
+              setCurrentRecord((current) => current && { ...current, resumeFile });
+            show(version ?? "");
+
+            try {
+              const result = await updateActiveJobResumeVersion(currentRecord.id, version);
+              if (!result.ok) {
+                show(previous);
+                pushToast(result.error, "error");
+                return;
+              }
+
+              pushToast("Resume version updated", "success");
+            } catch {
+              show(previous);
+              pushToast("Couldn't update resume version", "error");
+            }
           }}
           onSaveStage={async (stage: JobStage) => {
             if (stage === currentRecord.stage) {
@@ -92,7 +117,7 @@ export function ActiveDetailPageClient({
                 return;
               }
 
-              setCurrentRecord({ ...currentRecord, stage });
+              setCurrentRecord((current) => current && { ...current, stage });
               pushToast("Stage updated", "success");
             } catch {
               pushToast("Couldn't update stage", "error");

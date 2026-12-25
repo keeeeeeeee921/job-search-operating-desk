@@ -1,4 +1,5 @@
 import { jobStageOrder, normalizeJobStage } from "@/lib/job-stage";
+import { buildResumeVersionStats } from "@/lib/resume-version";
 import {
   normalizeSearchCycleLabel,
   sortSearchCyclesByStart,
@@ -18,6 +19,7 @@ export type SearchLogAnalyticsRow = {
   stage: JobStage;
   searchCycleLabel: string | null;
   company: string;
+  resumeFile?: string | null;
 };
 
 const stageRank = new Map(jobStageOrder.map((stage, index) => [stage, index]));
@@ -154,5 +156,8 @@ export function buildSearchLogAnalyticsFromRows(
         })
     }));
 
-  return { cycles: cycleAnalytics };
+  return {
+    cycles: cycleAnalytics,
+    resumeVersions: buildResumeVersionStats(rows)
+  };
 }

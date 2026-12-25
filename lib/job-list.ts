@@ -1,3 +1,4 @@
+import { normalizeResumeVersion } from "@/lib/resume-version";
 import type {
   JobListItem,
   JobRecord,
@@ -22,6 +23,7 @@ export function toJobListItem(
     | "sourceConfidence"
     | "extractionStatus"
     | "jobDescription"
+    | "resumeFile"
   >
 ): JobListItem {
   return {
@@ -38,7 +40,8 @@ export function toJobListItem(
     jobDescriptionPreview: truncate(
       record.jobDescription,
       JOB_DESCRIPTION_PREVIEW_LENGTH
-    )
+    ),
+    resumeVersion: normalizeResumeVersion(record.resumeFile)
   };
 }
 

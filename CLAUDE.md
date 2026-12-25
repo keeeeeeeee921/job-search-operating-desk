@@ -71,8 +71,11 @@ pnpm test:e2e
 - `jobs`: one row per application. `pool` is `active` or `rejected`; `stage`
   defaults to `no_response`. `search_text` is filled by the DB trigger
   `jobs_set_search_text_before_write` (migration 0004) on every write; do not
-  set it from app code. `channel`, `resume_file`, `posted_date` (migration
-  0010) were removed from the UI and auto-inference but the columns are kept.
+  set it from app code. `resume_file` (migration 0010)
+  holds the resume version (DA, DE/BI, Market, DS, Other; see
+  `lib/resume-version.ts`); any other value, such as an old file name, reads as
+  not set. `channel` and `posted_date` (also 0010) were removed from the UI and
+  auto-inference but the columns are kept.
 - `daily_goals`: per-day counts and targets for applications, connects, follows.
 - `search_cycles` (migration 0009): label, start/end date, title, goals, note,
   image. A record belongs to the latest cycle that had started on its save date

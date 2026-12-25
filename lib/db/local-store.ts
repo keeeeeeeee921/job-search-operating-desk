@@ -534,6 +534,15 @@ export async function updateLocalJobStage(id: string, stage: JobStage) {
   });
 }
 
+export async function updateLocalResumeFile(id: string, resumeFile: string) {
+  await mutateLocalStore(async (store) => {
+    const target = store.jobs.find((job) => job.pool === "active" && job.id === id);
+    if (target) {
+      target.resumeFile = resumeFile;
+    }
+  });
+}
+
 export async function getLocalDailyGoalsState() {
   const today = getEasternDateKey();
 
