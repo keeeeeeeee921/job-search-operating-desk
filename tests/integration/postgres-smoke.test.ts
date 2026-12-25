@@ -9,13 +9,15 @@ import {
   insertJob,
   insertJobsWithoutGoalEffects,
   getIdentityRecords,
+  getSearchLogAnalytics,
   searchAllRecords,
   searchJobsPage,
   updateJobIdentityFields,
   getActiveJobById,
   updateComments,
   updateJobApplicationDetails,
-  updateDailyGoalState
+  updateDailyGoalState,
+  updateResumeVersion
 } from "@/lib/db/repository";
 import type { JobRecord } from "@/lib/types";
 import { getEasternDateKey } from "@/lib/utils";
@@ -299,5 +301,14 @@ describe.skipIf(!postgresEnabled)("postgres smoke", () => {
       resumeFile: "Ke_Shi_Resume_Smoke.pdf",
       postedDate: "2026-11-20"
     });
+
+    // The resume version shares the resume_file column and survives rejection.
+    await updateResumeVersion(record.id, "DE/BI");
+    await archiveJobRecord(record.id);
+    const rejected = await searchJobsPage({ pool: "rejected", query: "Smoke Details" });
+    expect(rejected.records[0]).toMatchObject({ id: record.id, resumeVersion: "DE/BI" });
+    expect((await getSearchLogAnalytics()).resumeVersions.versions).toContainEqual(
+      expect.objectContaining({ version: "DE/BI" })
+    );
   });
 });

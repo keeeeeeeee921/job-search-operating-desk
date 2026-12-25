@@ -11,6 +11,7 @@ import {
   labelForField
 } from "@/lib/recordValidation";
 import { mergeDraftField } from "@/lib/extractor";
+import { normalizeResumeVersion, resumeVersions } from "@/lib/resume-version";
 import {
   requiredJobFields,
   type JobDraft,
@@ -189,6 +190,33 @@ export function ReviewModal({
                 </div>
               );
             })}
+            <div className="rounded-[24px] border border-border bg-surface px-4 py-4">
+              <label
+                className="text-sm font-semibold text-foreground"
+                htmlFor="review-resume-version"
+              >
+                Resume version
+              </label>
+              <p className="mt-2 text-xs text-muted-foreground">Optional.</p>
+              <select
+                className="mt-3 w-full rounded-2xl border border-border bg-muted/60 px-4 py-3 text-base text-foreground outline-none transition duration-200 focus:border-accent/50 focus:bg-surface focus:ring-4 focus:ring-accent/10 sm:text-sm"
+                id="review-resume-version"
+                onChange={(event) =>
+                  setLocalDraft({
+                    ...localDraft,
+                    resumeVersion: normalizeResumeVersion(event.target.value)
+                  })
+                }
+                value={localDraft.resumeVersion ?? ""}
+              >
+                <option value="">Not set</option>
+                {resumeVersions.map((version) => (
+                  <option key={version} value={version}>
+                    {version}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="rounded-[24px] border border-border bg-surface px-4 py-4">
               <label
                 className="text-sm font-semibold text-foreground"

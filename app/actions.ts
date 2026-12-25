@@ -4,6 +4,7 @@ import { MAX_BATCH_EMAILS } from "@/lib/batch-input";
 import { findDuplicateCandidates } from "@/lib/duplicateDetection";
 import { draftFromExtraction } from "@/lib/extractor";
 import { cleanJobIdentityFields } from "@/lib/field-noise";
+import { normalizeResumeVersion } from "@/lib/resume-version";
 import { extractJobFromText } from "@/lib/text-extractor";
 import {
   archiveJobRecord,
@@ -13,13 +14,15 @@ import {
   insertJob,
   matchEmailAgainstActiveRecords,
   updateComments,
-  updateJobStage
+  updateJobStage,
+  updateResumeVersion
 } from "@/lib/server/job-actions-helpers";
 import {
   revalidateAfterActiveRecordArchived,
   revalidateAfterActiveRecordDeleted,
   revalidateAfterActiveRecordSaved,
   revalidateAfterCommentsUpdated,
+  revalidateAfterResumeVersionUpdated,
   revalidateAfterStageUpdated
 } from "@/lib/server/revalidation";
 import { assertReadAllowed, getWriteBlock } from "@/lib/server/auth";
@@ -32,7 +35,8 @@ import type {
   EmailMatch,
   JobDraft,
   JobStage,
-  JobRecord
+  JobRecord,
+  ResumeVersion
 } from "@/lib/types";
 import { createId, normalizeLocationForStorage } from "@/lib/utils";
 
@@ -70,7 +74,7 @@ function createRecordFromDraft(
     sourceConfidence: draft.sourceConfidence,
     extractionStatus: confirmedOrigins ? "confirmed" : "needs_review",
     channel: null,
-    resumeFile: "",
+    resumeFile: normalizeResumeVersion(draft.resumeVersion) ?? "",
     postedDate: null
   };
 }
@@ -171,6 +175,20 @@ export async function updateActiveJobStage(
 
   await updateJobStage(id, stage);
   revalidateAfterStageUpdated(id);
+  return { ok: true };
+}
+
+export async function updateActiveJobResumeVersion(
+  id: string,
+  version: ResumeVersion | null
+): Promise<WriteActionResult> {
+  const blocked = await getWriteBlock();
+  if (blocked) {
+    return { ok: false, error: blocked.message };
+  }
+
+  await updateResumeVersion(id, normalizeResumeVersion(version));
+  revalidateAfterResumeVersionUpdated(id);
   return { ok: true };
 }
 

@@ -68,6 +68,36 @@ Build reporting with SQL and Python for the operations team.
     expect((await createJobFromText(text)).status).toBe("duplicate");
   });
 
+  it("saves the reviewed resume version and keeps it after rejection", async () => {
+    const { archiveJobToRejected, createJobFromText, saveReviewedJob, updateActiveJobResumeVersion } =
+      await import("@/app/actions");
+    const { getAllRecords, searchAllRecords } = await import("@/lib/db/repository");
+    const review = await createJobFromText("Data Analyst at Example Corp");
+    if (review.status !== "review") throw new Error("expected a review draft");
+
+    const saved = await saveReviewedJob(
+      {
+        ...review.draft,
+        roleTitle: "Data Analyst",
+        company: "Quillfeather Example",
+        location: "Remote",
+        jobDescription: "SQL reporting.",
+        resumeVersion: "DA"
+      },
+      true
+    );
+    if (saved.status !== "saved") throw new Error("expected a saved record");
+    expect(saved.record.resumeFile).toBe("DA");
+
+    expect(await updateActiveJobResumeVersion(saved.record.id, "DE/BI")).toEqual({ ok: true });
+    expect(await archiveJobToRejected(saved.record.id)).toEqual({ ok: true });
+
+    const stored = (await getAllRecords()).find((record) => record.id === saved.record.id);
+    expect(stored).toMatchObject({ pool: "rejected", resumeFile: "DE/BI" });
+    const { records } = await searchAllRecords({ query: "Quillfeather" });
+    expect(records[0]).toMatchObject({ pool: "rejected", resumeVersion: "DE/BI" });
+  });
+
   it("refuses writes without a matching access cookie when a token is configured", async () => {
     process.env.JOB_DESK_ACCESS_TOKEN = "unit-test-token";
     const { createJobFromText, updateActiveJobStage } = await import(

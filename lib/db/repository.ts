@@ -41,6 +41,7 @@ import {
   updateLocalComments,
   updateLocalDailyGoalState,
   updateLocalJobStage,
+  updateLocalResumeFile,
   updateLocalJobRecord,
   updateLocalSearchCycle
 } from "@/lib/db/local-store";
@@ -73,6 +74,7 @@ import {
   QUERY_CACHE_MAX_ENTRIES,
   QUERY_CACHE_TTL_MS
 } from "@/lib/query-cache-config";
+import { normalizeResumeVersion } from "@/lib/resume-version";
 import { getDefaultSeedState } from "@/lib/seed";
 import { buildSearchLogAnalyticsFromRows } from "@/lib/search-log-analytics";
 import {
@@ -88,6 +90,7 @@ import {
   type JobPool,
   type JobRecord,
   type JobStage,
+  type ResumeVersion,
   type SearchCycle,
   type SearchCycleInput,
   type SearchCyclePatch,
@@ -305,7 +308,8 @@ function getJobListPreviewSelection() {
     sourceType: jobsTable.sourceType,
     sourceConfidence: jobsTable.sourceConfidence,
     extractionStatus: jobsTable.extractionStatus,
-    jobDescriptionPreview: sql<string>`substring(${jobsTable.jobDescription} from 1 for ${JOB_DESCRIPTION_PREVIEW_LENGTH})`
+    jobDescriptionPreview: sql<string>`substring(${jobsTable.jobDescription} from 1 for ${JOB_DESCRIPTION_PREVIEW_LENGTH})`,
+    resumeFile: jobsTable.resumeFile
   };
 }
 
@@ -321,6 +325,7 @@ function mapJobListRow(row: {
   sourceConfidence: string;
   extractionStatus: string;
   jobDescriptionPreview: string;
+  resumeFile: string;
 }): JobListItem {
   return {
     id: row.id,
@@ -333,7 +338,8 @@ function mapJobListRow(row: {
     sourceType: row.sourceType as JobRecord["sourceType"],
     sourceConfidence: row.sourceConfidence as JobRecord["sourceConfidence"],
     extractionStatus: row.extractionStatus as JobRecord["extractionStatus"],
-    jobDescriptionPreview: row.jobDescriptionPreview
+    jobDescriptionPreview: row.jobDescriptionPreview,
+    resumeVersion: normalizeResumeVersion(row.resumeFile)
   };
 }
 
@@ -924,7 +930,8 @@ export async function getSearchLogAnalytics(): Promise<SearchLogAnalytics> {
       pool: jobsTable.pool,
       stage: jobsTable.stage,
       searchCycleLabel: jobsTable.searchCycleLabel,
-      company: jobsTable.company
+      company: jobsTable.company,
+      resumeFile: jobsTable.resumeFile
     })
     .from(jobsTable);
 
@@ -934,7 +941,8 @@ export async function getSearchLogAnalytics(): Promise<SearchLogAnalytics> {
       pool: row.pool as JobPool,
       stage: normalizeJobStage(row.stage, row.pool as JobPool),
       searchCycleLabel: row.searchCycleLabel,
-      company: row.company
+      company: row.company,
+      resumeFile: row.resumeFile
     })),
     cycles
   );
@@ -1792,6 +1800,23 @@ export async function updateJobStage(id: string, stage: JobStage) {
   await getDb()
     .update(jobsTable)
     .set({ stage: normalizeJobStage(stage, "active") })
+    .where(and(eq(jobsTable.id, id), eq(jobsTable.pool, "active")));
+  clearQueryCaches();
+}
+
+export async function updateResumeVersion(id: string, version: ResumeVersion | null) {
+  await ensureDatabaseReady();
+  const resumeFile = version ?? "";
+
+  if (shouldUseLocalFallback()) {
+    await updateLocalResumeFile(id, resumeFile);
+    clearQueryCaches();
+    return;
+  }
+
+  await getDb()
+    .update(jobsTable)
+    .set({ resumeFile })
     .where(and(eq(jobsTable.id, id), eq(jobsTable.pool, "active")));
   clearQueryCaches();
 }

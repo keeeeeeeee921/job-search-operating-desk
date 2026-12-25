@@ -40,6 +40,9 @@ export type ApplicationChannel =
   | "referral"
   | "other";
 
+/** Base resume an application was sent with (see lib/resume-version.ts). */
+export type ResumeVersion = "DA" | "DE/BI" | "Market" | "DS" | "Other";
+
 export interface JobRecord {
   id: string;
   roleTitle: string;
@@ -58,7 +61,10 @@ export interface JobRecord {
   extractionStatus: ExtractionStatus;
   /** Where the posting was found; null or missing when not recorded. */
   channel?: ApplicationChannel | null;
-  /** Tailored resume file sent; "" or missing means the generic resume. */
+  /**
+   * Resume version sent, "" when not recorded. Older rows may hold a file name;
+   * read it through normalizeResumeVersion().
+   */
   resumeFile?: string;
   /** The posting's real publish date (YYYY-MM-DD) from the employer's site. */
   postedDate?: string | null;
@@ -76,6 +82,7 @@ export interface JobListItem {
   sourceConfidence: SourceConfidence;
   extractionStatus: ExtractionStatus;
   jobDescriptionPreview: string;
+  resumeVersion?: ResumeVersion | null;
 }
 
 export interface PaginatedJobListResult {
@@ -131,6 +138,8 @@ export interface JobDraft {
    * job description.
    */
   notes?: string;
+  /** Resume version picked in the review dialog; null or missing when not set. */
+  resumeVersion?: ResumeVersion | null;
 }
 
 export interface DuplicateCandidate {
@@ -205,6 +214,18 @@ export interface SearchLogCycleAnalytics {
   interviewedCompanies: InterviewedCompany[];
 }
 
+export interface ResumeVersionStats {
+  versions: Array<{
+    version: ResumeVersion;
+    applied: number;
+    screening: number;
+    rejected: number;
+  }>;
+  /** Records without a version, left out of the counts above. */
+  unrecorded: number;
+}
+
 export interface SearchLogAnalytics {
   cycles: SearchLogCycleAnalytics[];
+  resumeVersions: ResumeVersionStats;
 }

@@ -22,6 +22,10 @@ export function revalidateAfterCommentsUpdated(recordId: string) {
   revalidatePaths([`/active/${recordId}`, "/search-log"]);
 }
 
+export function revalidateAfterResumeVersionUpdated(recordId: string) {
+  revalidatePaths(["/", "/active", `/active/${recordId}`, "/search-log"]);
+}
+
 export function revalidateAfterStageUpdated(recordId: string) {
   revalidatePaths(["/active", `/active/${recordId}`, "/search-log"]);
 }

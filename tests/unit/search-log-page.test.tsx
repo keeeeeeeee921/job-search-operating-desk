@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ResumeVersionSummary } from "@/components/resume-version-summary";
 import { SearchLogPage } from "@/components/search-log-page";
 import type { SearchCycle, SearchLogAnalytics } from "@/lib/types";
 
@@ -32,6 +33,10 @@ const cycles: SearchCycle[] = [
 ];
 
 const analytics: SearchLogAnalytics = {
+  resumeVersions: {
+    versions: [{ version: "DE/BI", applied: 4, screening: 1, rejected: 2 }],
+    unrecorded: 16
+  },
   cycles: [
     {
       label: "Search 01",
@@ -77,6 +82,26 @@ const analytics: SearchLogAnalytics = {
     }
   ]
 };
+
+describe("ResumeVersionSummary", () => {
+  afterEach(cleanup);
+
+  it("lists used versions and says how many records are left out", () => {
+    render(<ResumeVersionSummary stats={analytics.resumeVersions} />);
+    expect(screen.getByRole("row", { name: "DE/BI 4 1 2" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Not counted: 16 applications without a version.")
+    ).toBeInTheDocument();
+  });
+
+  it("shows an empty state before any version is set", () => {
+    render(<ResumeVersionSummary stats={{ versions: [], unrecorded: 1 }} />);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Not counted: 1 application without a version.")
+    ).toBeInTheDocument();
+  });
+});
 
 describe("SearchLogPage", () => {
   beforeEach(() => {

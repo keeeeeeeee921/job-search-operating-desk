@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ResumeVersionSummary } from "@/components/resume-version-summary";
 import { SearchLogSankey } from "@/components/search-log-sankey";
 import { Surface } from "@/components/ui/surface";
 import { jobStageLabels } from "@/lib/job-stage";
@@ -197,6 +198,8 @@ export function SearchLogPage({
           </div>
         )}
       </Surface>
+
+      <ResumeVersionSummary stats={analytics.resumeVersions} />
 
       {headerActions ? (
         <div className="flex justify-end px-1">

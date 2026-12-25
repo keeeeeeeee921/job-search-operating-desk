@@ -163,6 +163,48 @@ test("update by email archives manually", async ({ page }) => {
   await expect(page.getByText("IBM Canada").first()).toBeVisible();
 });
 
+test("a resume version is recorded, stays after rejection and is summarised", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page
+    .getByPlaceholder("Paste job text. Enter to review, Shift+Enter for a new line.")
+    .fill("Reporting role, see posting");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Review before saving" });
+  await dialog.getByRole("textbox", { name: "Role Title" }).fill("Insights Analyst");
+  await dialog.getByRole("textbox", { name: "Company" }).fill("Maple Example Works");
+  await dialog.getByRole("textbox", { name: "Location" }).fill("Remote");
+  await dialog.getByRole("textbox", { name: "Job Description" }).fill(
+    "Build weekly reporting in SQL for the operations team and present findings to managers."
+  );
+  await dialog.getByLabel("Resume version").selectOption("DA");
+  await dialog.getByRole("button", { name: "Save to Active" }).click();
+  await expect(page.getByText("Saved to Active").first()).toBeVisible();
+
+  await page.goto("/active?q=Maple+Example");
+  await expect(page.getByText("Resume: DA")).toBeVisible();
+  await page.getByRole("link", { name: "Insights Analyst", exact: true }).click();
+  await expect(page.getByLabel("Resume version")).toHaveValue("DA");
+  await page.getByLabel("Resume version").selectOption("DE/BI");
+  await expect(page.getByText("Resume version updated").first()).toBeVisible();
+  await page.getByLabel("Stage", { exact: true }).selectOption("screening_oa");
+  await expect(page.getByText("Stage updated").first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Resume version")).toHaveValue("DE/BI");
+
+  await page.getByRole("button", { name: "Mark rejected" }).click();
+  await page.getByRole("button", { name: "Click again to confirm" }).click();
+  await page.waitForURL(/\/active(\?.*)?$/);
+  await page.goto("/rejected?q=Maple+Example");
+  await expect(page.getByText("Resume: DE/BI")).toBeVisible();
+
+  await page.goto("/search-log");
+  const summary = page.getByTestId("resume-version-summary");
+  await expect(summary.getByRole("row", { name: "DE/BI 1 1 1" })).toBeVisible();
+  await expect(summary.getByText(/^Not counted: \d+ applications without a version\.$/)).toBeVisible();
+});
+
 test("active records can be deleted from the detail page", async ({ page }) => {
   await page.goto("/active?cycle=older");
   await page.getByRole("link", { name: "Ops Research Scientist I", exact: true }).click();
